@@ -605,6 +605,10 @@ impl State {
     }
 
     pub fn visible_games(&self) -> Vec<&Game> {
+        self.games_for_screen(self.screen)
+    }
+
+    fn games_for_screen(&self, screen: Screen) -> Vec<&Game> {
         let query = self.search.text.trim().to_lowercase();
         let mut games: Vec<_> = self
             .snapshot
@@ -612,7 +616,7 @@ impl State {
             .iter()
             .filter(|game| {
                 let matches = query.is_empty() || game.title().to_lowercase().contains(&query);
-                if self.screen == Screen::Recents {
+                if screen == Screen::Recents {
                     return game.available && !game.hidden;
                 }
                 let filter = match self.filter {
@@ -636,13 +640,13 @@ impl State {
                         .is_none_or(|collection| game.collections.contains(collection))
             })
             .collect();
-        if self.screen == Screen::Recents || self.sort == SortOrder::Recent {
+        if screen == Screen::Recents || self.sort == SortOrder::Recent {
             games.sort_by(|a, b| {
                 b.last_launched
                     .cmp(&a.last_launched)
                     .then_with(|| a.title().cmp(b.title()))
             });
-            if self.screen == Screen::Recents
+            if screen == Screen::Recents
                 && matches!(
                     self.appearance.recents_layout,
                     RecentsLayout::Carousel | RecentsLayout::Gallery
@@ -659,7 +663,7 @@ impl State {
         } else {
             games.sort_by_key(|game| game.title().to_lowercase());
         }
-        if self.sort_reverse && self.screen != Screen::Recents {
+        if self.sort_reverse && screen != Screen::Recents {
             games.reverse();
         }
         games
@@ -1245,6 +1249,54 @@ impl State {
         });
     }
 
+    fn navigation_thumbnails(&self) -> Vec<PathBuf> {
+        if !matches!(self.screen, Screen::Recents | Screen::Library) {
+            return Vec::new();
+        }
+        let mut paths = Vec::new();
+        for (screen, start) in [
+            (Screen::Library, self.library_start.load(Ordering::Relaxed)),
+            (Screen::Recents, self.wall_start.load(Ordering::Relaxed)),
+        ] {
+            if screen == Screen::Library && self.appearance.library_layout == LibraryLayout::Compact
+            {
+                continue;
+            }
+            let games = self.games_for_screen(screen);
+            let kinds: &[ArtworkKind] = if screen == Screen::Library {
+                if self.appearance.library_layout == LibraryLayout::Tiles {
+                    &[ArtworkKind::Background]
+                } else {
+                    &[ArtworkKind::Cover]
+                }
+            } else {
+                &[
+                    ArtworkKind::Cover,
+                    ArtworkKind::Background,
+                    ArtworkKind::Logo,
+                ]
+            };
+            // Keep only the entry viewport and the last visible viewport warm, not every
+            // visited image. Both matter because a remounted scroll view can return to its top.
+            for game in games
+                .iter()
+                .take(PAGE_SIZE)
+                .chain(games.iter().skip(start).take(PAGE_SIZE))
+            {
+                for kind in kinds {
+                    if let Some(asset) = game
+                        .artwork
+                        .get(kind)
+                        .or_else(|| game.artwork.get(&ArtworkKind::Cover))
+                    {
+                        paths.push(asset.thumbnail_path.clone());
+                    }
+                }
+            }
+        }
+        paths
+    }
+
     pub(crate) fn update_images(&mut self) {
         let Some(cache) = &self.image_cache else {
             return;
@@ -1275,6 +1327,10 @@ impl State {
                 .map(|asset| asset.thumbnail_path.clone())
             })
             .collect();
+        // Rune's cache holds weak references: dropping the last Image forces another decode.
+        // Preload the other screen's thumbnails before navigation, and retain those same
+        // handles across it. Full-resolution images keep their existing selection/editor lifetime.
+        paths.extend(self.navigation_thumbnails());
         if matches!(self.screen, Screen::Recents | Screen::Library) {
             if self.appearance.recents_layout == RecentsLayout::InfiniteWall {
                 paths.extend(
@@ -1393,6 +1449,10 @@ impl State {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "image_tests.rs"]
+mod image_tests;
 
 fn wait_for_job(api: &Application, id: JobId) -> Result<(), String> {
     let deadline = Instant::now() + Duration::from_secs(20);
