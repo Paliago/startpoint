@@ -1,8 +1,12 @@
 # Rune desktop
 
-Startpoint has one native application: `crates/desktop`, package and executable `startpoint`. Rune, Rune Kit and Rune FX are pinned together to `781e2b6d87cd5f32d6f4365956fad4baaf24ee50`. There is no GPUI build target, component dependency, renderer or automation driver.
+Startpoint has one native application: `crates/desktop`, package and executable `startpoint`. Rune, Rune Kit and Rune FX are pinned together to `9553c9a7d7d1e5e038d14e0b313513e95b4fb8bb`. There is no GPUI build target, component dependency, renderer or automation driver.
 
 ## Architecture
+
+Rune publishes rolling Git revisions. When updating the three desktop dependencies, update the workspace's `[patch.crates-io]` entries to the same revision: Rune's text, windowing, GPU and accessibility adapters depend on changes in its vendored crates.
+
+The [changes since the previous pin](https://github.com/anomalyco/rune/compare/781e2b6d87cd5f32d6f4365956fad4baaf24ee50...9553c9a7d7d1e5e038d14e0b313513e95b4fb8bb) include resize-time layout reuse for virtual lists and native heading navigation for VoiceOver and Windows screen readers. Startpoint marks screen and section headings with their levels. Library card titles fade at the edge and show their full text on hover only when clipped.
 
 - `startpoint-sdk` defines snapshots, game metadata, artwork, journal entries, independent tasks, commands and backend jobs.
 - `startpoint-core` owns persistence, provider discovery, launch validation, credentials, catalogue requests, artwork downloads and worker execution.

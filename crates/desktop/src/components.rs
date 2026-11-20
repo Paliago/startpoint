@@ -27,8 +27,10 @@ pub fn eyebrow(value: impl Into<String>, kit: &Kit) -> El {
         .color(kit.c.text_muted)
 }
 
-pub fn heading(value: impl Into<String>, size: f32, kit: &Kit) -> El {
+pub fn heading(value: impl Into<String>, level: u32, size: f32, kit: &Kit) -> El {
     text(value)
+        .role("heading")
+        .level(level)
         .font(TextStyle::new(size, 650.0).tracking(-0.7))
         .color(kit.c.text_base)
 }

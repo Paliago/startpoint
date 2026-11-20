@@ -342,6 +342,11 @@ fn grid_view(state: &State, kit: &Kit, layers: &mut Vec<El>, window_width: f32) 
             })
             .key("overview-toggle"),
         );
+    let heading_title = if state.screen == Screen::Recents {
+        "Infinite Wall"
+    } else {
+        title
+    };
     let header = row()
         .w_full()
         .justify_between()
@@ -349,18 +354,10 @@ fn grid_view(state: &State, kit: &Kit, layers: &mut Vec<El>, window_width: f32) 
         .center_y()
         .child(
             col().grow(1.0).min_w(0.0).gap(6.0).child(
-                heading(
-                    if state.screen == Screen::Recents {
-                        "Infinite Wall"
-                    } else {
-                        title
-                    },
-                    30.0,
-                    kit,
-                )
-                .w_full()
-                .truncate()
-                .help(title),
+                heading(heading_title, 1, 30.0, kit)
+                    .w_full()
+                    .truncate_fade()
+                    .help_when_truncated(heading_title),
             ),
         )
         .child(
@@ -672,8 +669,8 @@ fn sized_card(state: &State, game: &Game, kit: &Kit, width: f32) -> El {
     card = card.child(
         label(game.title(), 12.0, 550.0, kit)
             .w_full()
-            .truncate()
-            .help(game.title()),
+            .truncate_fade()
+            .help_when_truncated(game.title()),
     );
     if state.appearance.library_favourite_badges && game.favourite {
         card = card.child(label("★ Favourite", 10.0, 500.0, kit).color(kit.c.text_accent));
@@ -924,7 +921,7 @@ fn classic(state: &State, kit: &Kit, size: [f32; 2]) -> El {
                     col()
                         .gap(6.0)
                         .child(eyebrow("RECENTLY PLAYED", kit))
-                        .child(heading("Pick up where you left off.", 32.0, kit)),
+                        .child(heading("Pick up where you left off.", 1, 32.0, kit)),
                 )
                 .child(
                     label(
@@ -1125,7 +1122,12 @@ fn recent_card(state: &State, game: &Game, kit: &Kit, width: f32) -> El {
                     },
                 ),
         )
-        .child(label(game.title(), 12.0, 550.0, kit).w_full().truncate())
+        .child(
+            label(game.title(), 12.0, 550.0, kit)
+                .w_full()
+                .truncate_fade()
+                .help_when_truncated(game.title()),
+        )
 }
 
 fn hero_title(state: &State, game: &Game, kit: &Kit) -> El {

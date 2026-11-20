@@ -242,7 +242,7 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
         .w_full()
         .max_w(920.0)
         .gap(24.0)
-        .child(label("Settings", 32.0, 600.0, kit));
+        .child(label("Settings", 32.0, 600.0, kit).role("heading").level(1));
     if let Some(error) = &state.error {
         page = page.child(error_message(error, kit));
     }

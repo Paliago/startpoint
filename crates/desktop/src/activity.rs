@@ -143,7 +143,7 @@ pub fn view(state: &State, kit: &Kit) -> El {
         .key("activity-dashboard")
         .w_full()
         .gap(30.0)
-        .child(heading("Activity", 32.0, kit))
+        .child(heading("Activity", 1, 32.0, kit))
         .child(summary)
         .child(
             col()

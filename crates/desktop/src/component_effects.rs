@@ -718,7 +718,7 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
                 .w_full()
                 .gap(8.0)
                 .child(eyebrow("LIVE COMPONENT SURFACE", kit))
-                .child(heading(preview.style.label(), 28.0, kit))
+                .child(heading(preview.style.label(), 2, 28.0, kit))
                 .child(hint(preview.style.description(), kit)),
         )
         .child(
@@ -757,7 +757,7 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
         .child(row().w_full().gap(16.0).center_y().justify_between()
             .child(col().grow(1.0).min_w(0.0).gap(8.0)
                 .child(eyebrow("DEVELOPER TOOLS / RUNE FX", kit))
-                .child(heading("Component effects", 32.0, kit)))
+                .child(heading("Component effects", 1, 32.0, kit)))
             .child(row().gap(8.0)
                 .child(button(if preview.paused { "Resume" } else { "Pause" })
                     .on_press(|s: &mut State| s.effects_preview.paused = !s.effects_preview.paused)

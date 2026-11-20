@@ -55,11 +55,11 @@ fn write_images(state: &State) {
     }
 }
 
-fn pixel_identity(state: &State, path: &PathBuf) -> usize {
+fn pixel_identity(state: &State, path: &PathBuf) -> (u64, u64) {
     let image = state.images.get(path).expect("retained image handle");
     assert!(image.is_ready());
     assert!(image.error().is_none(), "{:?}", image.error());
-    image.pixels() as *const rune::Pixels as usize
+    image.pixels().signature()
 }
 
 #[test]

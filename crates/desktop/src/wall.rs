@@ -187,7 +187,7 @@ fn focus(state: &State, kit: &Kit, height: f32) -> El {
                     .matched(format!("wall-artwork-{}", game.id.0))
                     .clip_rounded(10.0),
             )
-            .child(heading(game.title(), 24.0, kit).wrap())
+            .child(heading(game.title(), 2, 24.0, kit).wrap())
             .child(
                 primary("Play")
                     .on_press(move |state: &mut State| state.launch(launch.clone()))
