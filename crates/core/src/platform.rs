@@ -107,13 +107,19 @@ pub(crate) fn launch(target: LaunchTarget, allowed_schemes: &[String]) -> Result
 }
 
 fn detach(mut command: Command) -> Result<(), ApiError> {
-    let mut child = command
+    let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|error| ApiError::Io(error.to_string()))?;
+    // Games outlive the launcher. Windows only needs its process handle closed;
+    // Unix needs a waiter to reap the child when it exits.
+    #[cfg(windows)]
+    drop(child);
+    #[cfg(not(windows))]
     std::thread::spawn(move || {
+        let mut child = child;
         let _ = child.wait();
     });
     Ok(())
