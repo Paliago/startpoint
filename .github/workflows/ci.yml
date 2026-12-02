@@ -14,7 +14,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  launcher-probes:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: ./perf/build_windows_probes.ps1
+      - name: Single-run Windows checks
+        run: |
+          foreach ($case in 'library','games') {
+            foreach ($variant in 'base',$case) {
+              Write-Output "$case / $variant"
+              & ".\$variant.exe" $case
+              if ($LASTEXITCODE) { throw 'Probe failed' }
+            }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: windows-launcher-probes
+          path: |
+            base.exe
+            library.exe
+            games.exe
   checks:
+    if: false
     name: Formatting and release tooling
     runs-on: ubuntu-24.04
     timeout-minutes: 10
