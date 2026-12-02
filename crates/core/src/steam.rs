@@ -387,11 +387,12 @@ fn cached_cover(steam: &Path, app_id: u32) -> Option<PathBuf> {
     fs::read_dir(cache.join(app_id.to_string()))
         .ok()?
         .filter_map(Result::ok)
-        .map(|entry| entry.path())
-        .find(|path| {
-            path.is_file()
-                && path
-                    .file_name()
-                    .is_some_and(|name| name.to_string_lossy().contains("library_600x900"))
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .contains("library_600x900")
         })
+        .map(|entry| entry.path())
+        .find(|path| path.is_file())
 }
