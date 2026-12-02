@@ -27,9 +27,13 @@ impl Store {
                 "This library was created by a newer application. It has not been modified.".into(),
             ));
         }
-        connection.execute_batch("PRAGMA journal_mode=WAL;
-            PRAGMA foreign_keys=ON;
-            BEGIN IMMEDIATE;
+        connection
+            .execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;")
+            .map_err(database_error)?;
+        if version == 4 {
+            return Ok(Self { connection });
+        }
+        connection.execute_batch("BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS games (id TEXT PRIMARY KEY, document TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS settings (name TEXT PRIMARY KEY, document TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS metadata_cache (id TEXT PRIMARY KEY, document TEXT NOT NULL, updated INTEGER NOT NULL);
