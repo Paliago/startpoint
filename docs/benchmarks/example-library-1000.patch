@@ -1,0 +1,23 @@
+--- a/crates/core/src/examples.rs
++++ b/crates/core/src/examples.rs
+@@ -18,7 +18,7 @@
+         _: &DiscoverySettings,
+         context: &JobContext,
+     ) -> Result<DiscoveryReport, ApiError> {
+-        context.report("Loading 45 example games · launches are simulated");
++        context.report("Loading 1000 example games · launches are simulated");
+         let games = [
+             (1_145_350, "Hades II"),
+             (1_091_500, "Cyberpunk 2077"),
+@@ -67,9 +67,10 @@
+             (203_160, "Tomb Raider"),
+         ]
+         .into_iter()
++        .chain((0..955).map(|index| (9_000_000 + index, "Performance example")))
+         .map(|(app_id, title)| DiscoveredGame {
+             source_game_id: app_id.to_string(),
+-            title: title.into(),
++            title: if app_id >= 9_000_000 { format!("Performance example {app_id}") } else { title.into() },
+             install_directory: std::path::PathBuf::new(),
+             launch_target: LaunchTarget::Uri(format!("startpoint-example://game/{app_id}")),
+             local_cover: None,
