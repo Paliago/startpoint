@@ -208,7 +208,7 @@ pub fn view(state: &State, kit: &Kit, _: &mut Vec<El>) -> El {
             }
             if browser.candidates.is_empty() {
                 images = images.child(hint(
-                    if browser.page_job.is_some_and(|id| state.job_active(id)) {
+                    if state.job_active(browser.page_job) {
                         "Loading artwork…"
                     } else {
                         "No images on this page."
@@ -335,9 +335,7 @@ fn search(state: &State, kit: &Kit) -> El {
         ))
         .child(
             primary("Search games")
-                .disabled(
-                    state.headless || browser.search_job.is_some_and(|id| state.job_active(id)),
-                )
+                .disabled(state.headless || state.job_active(browser.search_job))
                 .on_press(|s: &mut State| s.search_artwork_games())
                 .build(kit)
                 .key("search-artwork-games"),
@@ -386,7 +384,7 @@ fn search(state: &State, kit: &Kit) -> El {
 
 fn pagination(state: &State, kit: &Kit) -> El {
     let browser = &state.editor.artwork;
-    let loading = browser.page_job.is_some_and(|id| state.job_active(id));
+    let loading = state.job_active(browser.page_job);
     row()
         .w_full()
         .gap(12.0)

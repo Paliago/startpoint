@@ -415,9 +415,7 @@ impl State {
         if changed || !events.is_empty() {
             state.snapshot = state.api.snapshot();
             state.apply_start_screen();
-            if !state.appearance_dirty
-                && state.appearance_job.is_none_or(|id| !state.job_active(id))
-            {
+            if !state.appearance_dirty && !state.job_active(state.appearance_job) {
                 state.appearance = state.snapshot.settings.appearance.clone();
                 state.normalize_recents();
                 state.appearance_job = None;
@@ -926,11 +924,13 @@ impl State {
         }
     }
 
-    pub fn job_active(&self, id: JobId) -> bool {
-        self.snapshot
-            .jobs
-            .iter()
-            .any(|job| job.id == id && job.state.active())
+    pub fn job_active(&self, id: Option<JobId>) -> bool {
+        id.is_some_and(|id| {
+            self.snapshot
+                .jobs
+                .iter()
+                .any(|job| job.id == id && job.state.active())
+        })
     }
     pub fn busy(&self) -> bool {
         self.snapshot.jobs.iter().any(|job| job.state.active())

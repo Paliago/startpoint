@@ -262,11 +262,7 @@ impl State {
     }
 
     pub fn save_journal(&mut self) {
-        if self
-            .editor
-            .journal_job
-            .is_some_and(|id| self.job_active(id))
-        {
+        if self.job_active(self.editor.journal_job) {
             return;
         }
         let Some(game_id) = self.editor.game_id.clone() else {
@@ -723,12 +719,7 @@ pub fn manual_view(state: &State, kit: &Kit) -> El {
         .child(
             form_actions().child(
                 primary("Add game")
-                    .disabled(
-                        state
-                            .manual
-                            .pending_job
-                            .is_some_and(|id| state.job_active(id)),
-                    )
+                    .disabled(state.job_active(state.manual.pending_job))
                     .on_press(|s: &mut State| s.add_manual_game())
                     .build(kit)
                     .key("add-manual-game"),

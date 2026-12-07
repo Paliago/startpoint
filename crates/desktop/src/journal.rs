@@ -142,10 +142,7 @@ fn composer(state: &State, kit: &Kit, busy: bool) -> El {
 }
 
 pub fn footer(state: &State, kit: &Kit) -> El {
-    let busy = state
-        .editor
-        .journal_job
-        .is_some_and(|id| state.job_active(id));
+    let busy = state.job_active(state.editor.journal_job);
     row()
         .w_full()
         .gap(10.0)
@@ -180,10 +177,7 @@ pub fn view(state: &State, kit: &Kit) -> El {
     if state.editor.journal_tasks_open {
         return pane(state, kit, crate::tasks::view(state, kit));
     }
-    let busy = state
-        .editor
-        .journal_job
-        .is_some_and(|id| state.job_active(id));
+    let busy = state.job_active(state.editor.journal_job);
     let mut feed = col()
         .key("journal-feed")
         .w_full()

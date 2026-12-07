@@ -5,7 +5,7 @@ use startpoint_sdk::Command;
 
 impl State {
     pub fn save_task(&mut self) {
-        if self.editor.task_job.is_some_and(|id| self.job_active(id)) {
+        if self.job_active(self.editor.task_job) {
             return;
         }
         let Some(id) = self.editor.game_id.clone() else {
@@ -35,7 +35,7 @@ pub fn view(state: &State, kit: &Kit) -> El {
     let Some(game) = state.editor.game_id.as_ref().and_then(|id| state.game(id)) else {
         return hint("This game is no longer available.", kit);
     };
-    let busy = state.editor.task_job.is_some_and(|id| state.job_active(id));
+    let busy = state.job_active(state.editor.task_job);
     let completed = game.tasks.iter().filter(|task| task.completed).count();
     let mut content = col().key("game-tasks").w_full().gap(16.0)
         .child(hint("A separate checklist for this game. Tasks stay here independently of your journal entries.", kit))
