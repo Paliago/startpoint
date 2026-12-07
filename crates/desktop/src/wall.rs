@@ -11,7 +11,7 @@ use std::sync::atomic::Ordering;
 pub fn view(state: &State, kit: &Kit, width: f32) -> El {
     let available = width
         - if state.sidebar_open() {
-            state.appearance.sidebar_width.clamp(140.0, 260.0) + 24.0
+            state.appearance.sidebar_width.clamp(176.0, 400.0) + 24.0
         } else {
             0.0
         };

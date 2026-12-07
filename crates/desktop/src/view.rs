@@ -14,7 +14,8 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
     } else {
         12.0
     };
-    let size = cx.layout_size("startpoint").unwrap_or([1280.0, 840.0]);
+    let (width, height) = cx.window_size();
+    let size = [width, height];
     let wall = state.screen == Screen::Recents
         && state.appearance.recents_layout == startpoint_sdk::RecentsLayout::InfiniteWall;
     let mut layers = Vec::new();
@@ -38,13 +39,15 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         Screen::Settings => scroll(crate::settings::view(state, &kit, &mut layers)),
         Screen::ComponentEffects => crate::component_effects::view(state, &kit, &mut layers),
     };
-    let mut workspace = row()
-        .key("workspace")
-        .w_full()
+    let main = el()
+        .key("main-content")
+        .transition(Transition::none())
         .grow(1.0)
+        .min_w(0.0)
         .min_h(0.0)
-        .gap(0.0);
-    if state.screen != Screen::ComponentEffects {
+        .clip_rounded(0.0)
+        .child(content.w_full().h_full());
+    let workspace = if state.screen != Screen::ComponentEffects {
         let mut sidebar_kit = kit.clone();
         if immersive {
             sidebar_kit.c.text_base = Color::WHITE;
@@ -64,31 +67,49 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
                 .border(0.5, Color::WHITE.alpha(0.1))
                 .radius(12.0);
         }
-        let sidebar_width = state.appearance.sidebar_width.clamp(140.0, 260.0);
-        workspace = workspace.child(
-            el().key("sidebar-fold")
-                .w((sidebar_width + 24.0) * state.sidebar_fold.progress)
-                .h_full()
-                .instant_changes()
-                .clip_rounded(0.0)
-                .child(
-                    sidebar
-                        .absolute(0.0, 0.0)
-                        .w(sidebar_width)
-                        .h_full()
-                        .pt(if wall { 64.0 } else { 0.0 }),
-                ),
-        );
-    }
-    workspace = workspace.child(
-        el().key("main-content")
-            .transition(Transition::none())
-            .grow(1.0)
-            .min_w(0.0)
-            .min_h(0.0)
+        let sidebar_width = state.appearance.sidebar_width.clamp(176.0, 400.0);
+        let progress = state.sidebar_fold.progress;
+        let folded = el()
+            .key("sidebar-fold")
+            .w((sidebar_width + 24.0) * progress)
+            .h_full()
+            .instant_changes()
             .clip_rounded(0.0)
-            .child(content.w_full().h_full()),
-    );
+            .child(
+                sidebar
+                    .absolute(0.0, 0.0)
+                    .w(sidebar_width)
+                    .h_full()
+                    .pt(if wall { 64.0 } else { 0.0 }),
+            );
+        if progress == 1.0 && state.sidebar_open() {
+            let available = (width - if wall { 0.0 } else { 48.0 } - 1.0).max(1.0);
+            rune_kit::SplitPane::horizontal((sidebar_width + 23.0) / available, folded, main)
+                .key("workspace-split")
+                .handle_key("sidebar-resize")
+                .label("Sidebar width")
+                .tab_stop(true)
+                .min_sizes(199.0, (available - 423.0).max(0.0))
+                .divider_width(1.0)
+                .on_change(move |s: &mut State, ratio| {
+                    let width = (ratio * available - 23.0).round().clamp(176.0, 400.0);
+                    if width != s.appearance.sidebar_width {
+                        s.appearance.sidebar_width = width;
+                        s.save_appearance();
+                    }
+                })
+                .on_double_press(|s: &mut State| {
+                    s.appearance.sidebar_width = 200.0;
+                    s.save_appearance();
+                })
+                .build(&kit)
+        } else {
+            row().child(folded).child(main)
+        }
+    } else {
+        main
+    };
+    let workspace = workspace.w_full().grow(1.0).min_h(0.0);
     let dark = cx.system_dark();
     let reduced = cx.is_reduced_motion();
     let background_alpha = if !state.appearance.window_translucency {
@@ -107,7 +128,6 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         .transition(Transition::none())
         .on_layout(move |s: &mut State, _| {
             s.system_dark = dark;
-            s.window_width = size[0];
             s.reduced_motion = reduced;
         });
     if state.appearance.window_translucency && state.appearance.backdrop_blur && !state.headless {

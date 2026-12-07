@@ -27,6 +27,7 @@ mod view;
 mod wall;
 mod widgets;
 mod window_chrome;
+mod window_placement;
 
 use rune::{AppSpec, Key, KeyEvent, Tx};
 use state::{Overlay, Screen, State};
@@ -162,6 +163,11 @@ fn main() {
                 tx.instant();
             });
         })
+    };
+    let app = if headless {
+        app
+    } else {
+        window_placement::configure(app, example)
     };
     app.run();
 }

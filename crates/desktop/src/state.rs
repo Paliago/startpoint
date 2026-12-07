@@ -18,7 +18,7 @@ use startpoint_sdk::*;
 
 pub const PAGE_SIZE: usize = 24;
 
-fn application_paths(example: bool) -> Result<ApplicationPaths, ApiError> {
+pub(crate) fn application_paths(example: bool) -> Result<ApplicationPaths, ApiError> {
     let mut paths = startpoint_core::application_paths()?;
     let legacy_data = paths.data_directory.join(if example {
         "rune-preview/examples"
@@ -141,7 +141,7 @@ pub struct State {
     pub sidebar_fold: crate::motion::PanelFold,
     pub overview_fold: crate::motion::PanelFold,
     pub library_start: Arc<AtomicUsize>,
-    pub window_width: f32,
+    pub window_placement: Option<rune::WindowPlacement>,
     pub dismissed_notifications: Vec<JobId>,
     pub command_index: usize,
     pub command_pointer: bool,
@@ -274,7 +274,7 @@ impl State {
             sidebar_fold: crate::motion::PanelFold::new(false),
             overview_fold: crate::motion::PanelFold::new(true),
             library_start: Arc::new(AtomicUsize::new(0)),
-            window_width: 1280.0,
+            window_placement: None,
             dismissed_notifications: Vec::new(),
             command_index: 0,
             command_pointer: false,

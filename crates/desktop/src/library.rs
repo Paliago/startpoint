@@ -89,7 +89,8 @@ pub fn artwork(state: &State, game: &Game, kind: ArtworkKind, full: bool, kit: &
 }
 
 pub fn view(state: &State, cx: &mut Cx<State>, kit: &Kit, layers: &mut Vec<El>) -> El {
-    let size = cx.layout_size("startpoint").unwrap_or([1280.0, 840.0]);
+    let (width, height) = cx.window_size();
+    let size = [width, height];
     let width = size[0];
     if state.screen == Screen::Recents {
         return match state.appearance.recents_layout {
@@ -223,7 +224,7 @@ pub fn sidebar(state: &State, kit: &Kit) -> El {
     }
     sidebar
         .build(kit)
-        .w(state.appearance.sidebar_width.clamp(140.0, 260.0))
+        .w(state.appearance.sidebar_width.clamp(176.0, 400.0))
         .h_full()
 }
 
@@ -234,7 +235,7 @@ pub fn grid_geometry(state: &State, window_width: f32) -> (usize, f32, f32) {
     let available = window_width
         - 48.0
         - if state.appearance.sidebar_visible {
-            state.appearance.sidebar_width.clamp(140.0, 260.0) + 24.0
+            state.appearance.sidebar_width.clamp(176.0, 400.0) + 24.0
         } else {
             0.0
         }
@@ -884,7 +885,7 @@ fn classic(state: &State, kit: &Kit, size: [f32; 2]) -> El {
     let available = size[0]
         - 48.0
         - if state.sidebar_open() {
-            state.appearance.sidebar_width.clamp(140.0, 260.0) + 24.0
+            state.appearance.sidebar_width.clamp(176.0, 400.0) + 24.0
         } else {
             0.0
         };
