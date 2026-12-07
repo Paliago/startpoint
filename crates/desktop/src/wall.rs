@@ -3,7 +3,6 @@ use crate::{
     library,
     state::{Overlay, State},
 };
-use num_traits::ToPrimitive;
 use rune::{El, GrowthSpec, ScrollSpec, col, el, row};
 use rune_kit::Kit;
 use startpoint_sdk::ArtworkKind;
@@ -24,7 +23,6 @@ pub fn view(state: &State, kit: &Kit, width: f32) -> El {
     }
     let cover_width = ((available - 10.0 * (column_count + 1.0)) / column_count).max(1.0);
     let height = cover_width * 1.5;
-    let count = state.visible_games().len().div_ceil(columns);
     let palette = kit.clone();
     let order: std::sync::Arc<Vec<_>> = std::sync::Arc::new(
         state
@@ -33,7 +31,7 @@ pub fn view(state: &State, kit: &Kit, width: f32) -> El {
             .map(|game| game.id.clone())
             .collect(),
     );
-    let start = state.wall_start.clone();
+    let keys = order.clone();
     col()
         .key("infinite-wall")
         .w_full()
@@ -41,133 +39,124 @@ pub fn view(state: &State, kit: &Kit, width: f32) -> El {
         .scroll(ScrollSpec {
             stick_bottom: false,
         })
-        .on_scroll_offset(move |position| {
-            let row = (position.offset[1].max(0.0) / (height + 10.0))
-                .floor()
-                .to_usize()
-                .unwrap_or(0);
-            start.store(row.saturating_mul(columns), Ordering::Relaxed);
-        })
         .child(
             col()
                 .key("wall-rows")
                 .w_full()
                 .growth(GrowthSpec::default())
-                .virtual_rows(
-                    count,
-                    height + 10.0,
-                    |_: &State, index| format!("wall-row-{index}").into(),
+                .gap(10.0)
+                .px(10.0)
+                .virtual_grid(
+                    order.len(),
+                    (cover_width, height),
+                    move |_: &State, index| format!("wall-tile-{}", keys[index].0).into(),
                     move |state: &State, index| {
-                        let games: Vec<_> = order
-                            .iter()
-                            .skip(index * columns)
-                            .take(columns)
-                            .filter_map(|id| state.game(id))
-                            .collect();
-                        let mut line = row().w_full().gap(10.0).px(10.0).pb(10.0);
-                        for game in games {
-                            let selected = game.id.clone();
-                            let launch = game.id.clone();
-                            let hover_id = game.id.clone();
-                            let hovered = state.wall_hover.as_ref() == Some(&game.id);
-                            let emphasized = hovered && !state.reduced_motion;
-                            let mut cover = el()
-                                .key(format!("wall-tile-{}", game.id.0))
-                                .size(cover_width, height)
-                                .radius(6.0)
-                                .clip_rounded(6.0)
-                                .hover_group()
-                                .offset(0.0, if emphasized { -6.0 } else { 0.0 })
-                                .scale(if emphasized { 1.06 } else { 1.0 })
-                                .scale_motion(crate::motion::wall_hover())
-                                .offset_motion(crate::motion::wall_hover())
-                                .hover_delays(
-                                    if state.wall_hover.is_some() {
-                                        std::time::Duration::ZERO
+                        let Some(game) = state.game(&order[index]) else {
+                            return el();
+                        };
+                        let selected = game.id.clone();
+                        let launch = game.id.clone();
+                        let hover_id = game.id.clone();
+                        let hovered = state.wall_hover.as_ref() == Some(&game.id);
+                        let emphasized = hovered && !state.reduced_motion;
+                        let mut cover = el()
+                            .key(format!("wall-tile-{}", game.id.0))
+                            .size(cover_width, height)
+                            .radius(6.0)
+                            .clip_rounded(6.0)
+                            .hover_group()
+                            .offset(0.0, if emphasized { -6.0 } else { 0.0 })
+                            .scale(if emphasized { 1.06 } else { 1.0 })
+                            .scale_motion(crate::motion::wall_hover())
+                            .offset_motion(crate::motion::wall_hover())
+                            .hover_delays(
+                                if state.wall_hover.is_some() {
+                                    std::time::Duration::ZERO
+                                } else {
+                                    std::time::Duration::from_millis(180)
+                                },
+                                std::time::Duration::ZERO,
+                            )
+                            .on_hover_change(move |state: &mut State, inside, tx| {
+                                tx.animated();
+                                if inside {
+                                    state.wall_hover = Some(hover_id.clone());
+                                } else if state.wall_hover.as_ref() == Some(&hover_id) {
+                                    state.wall_hover = None;
+                                }
+                            })
+                            .cursor(rune::Cursor::Pointer)
+                            .hover(palette.c.hover)
+                            .child(
+                                if state.overlay == Overlay::WallFocus
+                                    && state.wall_focus.as_ref() == Some(&game.id)
+                                {
+                                    el().w_full().h_full().fill(palette.c.layer_02)
+                                } else {
+                                    library::artwork(
+                                        state,
+                                        game,
+                                        ArtworkKind::Cover,
+                                        false,
+                                        &palette,
+                                    )
+                                    .w_full()
+                                    .h_full()
+                                    .matched(format!("wall-artwork-{}", game.id.0))
+                                    .inert()
+                                },
+                            )
+                            .child(
+                                el().key(format!("wall-cover-{}", game.id.0))
+                                    .absolute(0.0, if index < columns { 64.0 } else { 0.0 })
+                                    .w_full()
+                                    .h(height - if index < columns { 64.0 } else { 0.0 })
+                                    .role("button")
+                                    .label(game.title())
+                                    .focusable(true)
+                                    .on_press(move |state: &mut State| {
+                                        state.select(selected.clone());
+                                        state.wall_focus = Some(selected.clone());
+                                        state.show_overlay(Overlay::WallFocus);
+                                    }),
+                            )
+                            .child(
+                                el().absolute(0.0, 0.0)
+                                    .w_full()
+                                    .h_full()
+                                    .fill(rune::Color::BLACK)
+                                    .opacity(if state.wall_hover.is_some() && !hovered {
+                                        0.2
                                     } else {
-                                        std::time::Duration::from_millis(180)
-                                    },
-                                    std::time::Duration::ZERO,
-                                )
-                                .on_hover_change(move |state: &mut State, inside, tx| {
-                                    tx.animated();
-                                    if inside {
-                                        state.wall_hover = Some(hover_id.clone());
-                                    } else if state.wall_hover.as_ref() == Some(&hover_id) {
-                                        state.wall_hover = None;
-                                    }
-                                })
-                                .cursor(rune::Cursor::Pointer)
-                                .hover(palette.c.hover)
-                                .child(
-                                    if state.overlay == Overlay::WallFocus
-                                        && state.wall_focus.as_ref() == Some(&game.id)
-                                    {
-                                        el().w_full().h_full().fill(palette.c.layer_02)
-                                    } else {
-                                        library::artwork(
-                                            state,
-                                            game,
-                                            ArtworkKind::Cover,
-                                            false,
-                                            &palette,
-                                        )
-                                        .w_full()
-                                        .h_full()
-                                        .matched(format!("wall-artwork-{}", game.id.0))
-                                        .inert()
-                                    },
-                                )
-                                .child(
-                                    el().key(format!("wall-cover-{}", game.id.0))
-                                        .absolute(0.0, if index == 0 { 64.0 } else { 0.0 })
-                                        .w_full()
-                                        .h(height - if index == 0 { 64.0 } else { 0.0 })
-                                        .role("button")
-                                        .label(game.title())
-                                        .focusable(true)
-                                        .on_press(move |state: &mut State| {
-                                            state.select(selected.clone());
-                                            state.wall_focus = Some(selected.clone());
-                                            state.show_overlay(Overlay::WallFocus);
-                                        }),
-                                )
-                                .child(
-                                    el().absolute(0.0, 0.0)
-                                        .w_full()
-                                        .h_full()
-                                        .fill(rune::Color::BLACK)
-                                        .opacity(if state.wall_hover.is_some() && !hovered {
-                                            0.2
-                                        } else {
-                                            0.0
-                                        })
-                                        .opacity_motion(crate::motion::wall_hover())
-                                        .inert(),
-                                )
-                                .child(
-                                    button("Play")
-                                        .on_press(move |state: &mut State| {
-                                            state.launch(launch.clone())
-                                        })
-                                        .build(&palette)
-                                        .absolute((cover_width - 70.0) * 0.5, height - 44.0)
-                                        .w(70.0)
-                                        .h(28.0)
-                                        .radius(14.0)
-                                        .opacity(if hovered { 1.0 } else { 0.0 })
-                                        .opacity_motion(crate::motion::wall_hover())
-                                        .disabled(!hovered)
-                                        .key(format!("wall-play-{}", game.id.0)),
-                                );
-                            if hovered {
-                                cover = cover.raise();
-                            }
-                            line = line.child(cover);
+                                        0.0
+                                    })
+                                    .opacity_motion(crate::motion::wall_hover())
+                                    .inert(),
+                            )
+                            .child(
+                                button("Play")
+                                    .on_press(move |state: &mut State| state.launch(launch.clone()))
+                                    .build(&palette)
+                                    .absolute((cover_width - 70.0) * 0.5, height - 44.0)
+                                    .w(70.0)
+                                    .h(28.0)
+                                    .radius(14.0)
+                                    .opacity(if hovered { 1.0 } else { 0.0 })
+                                    .opacity_motion(crate::motion::wall_hover())
+                                    .disabled(!hovered)
+                                    .key(format!("wall-play-{}", game.id.0)),
+                            );
+                        if hovered {
+                            cover = cover.raise();
                         }
-                        line
+                        cover
                     },
-                ),
+                )
+                .virtual_grid_cols(columns)
+                .on_visible_rows(|s: &mut State, visible| {
+                    s.wall_start.store(visible.start, Ordering::Relaxed);
+                    false
+                }),
         )
 }
 

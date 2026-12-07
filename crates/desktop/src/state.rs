@@ -1108,20 +1108,14 @@ impl State {
     }
 
     pub fn reveal_game(&self, id: &GameId, tx: &mut Tx) {
-        if self.screen == Screen::Library
-            && self.appearance.library_layout != LibraryLayout::Compact
+        let prefix = if self.screen == Screen::Recents
+            && self.appearance.recents_layout == RecentsLayout::InfiniteWall
         {
-            let games = self.visible_games();
-            let (columns, _, _) = crate::library::grid_geometry(self, self.window_width);
-            if let Some(index) = games.iter().position(|game| &game.id == id) {
-                tx.scroll_into_view(format!(
-                    "library-row-{}",
-                    games[index - index % columns].id.0
-                ));
-            }
+            "wall-tile"
         } else {
-            tx.scroll_into_view(format!("game-{}", id.0));
-        }
+            "game"
+        };
+        tx.scroll_into_view(format!("{prefix}-{}", id.0));
     }
 
     pub fn kit(&self, system_dark: bool) -> Kit {

@@ -459,33 +459,29 @@ fn grid_view(state: &State, kit: &Kit, layers: &mut Vec<El>, window_width: f32) 
             let order: std::sync::Arc<Vec<_>> =
                 std::sync::Arc::new(games.iter().map(|game| game.id.clone()).collect());
             let keys = order.clone();
-            cards = cards.virtual_rows(
-                order.len().div_ceil(column_count),
-                card_width * 1.5 + 70.0,
-                move |_: &State, index| {
-                    keys.get(index * column_count).map_or_else(
-                        || Cow::Owned(format!("library-row-empty-{index}")),
-                        |id| Cow::Owned(format!("library-row-{}", id.0)),
-                    )
-                },
-                move |s: &State, index| {
-                    row().w_full().gap(18.0).pb(18.0).items_start().children(
-                        order
-                            .iter()
-                            .skip(index * column_count)
-                            .take(column_count)
-                            .filter_map(|id| s.game(id))
-                            .map(|game| sized_card(s, game, &palette, card_width)),
-                    )
-                },
-            );
+            let height = match state.appearance.library_layout {
+                LibraryLayout::Tiles => 130.0,
+                LibraryLayout::Pills => 76.0,
+                _ => card_width * 1.5,
+            };
+            cards = cards
+                .gap(18.0)
+                .virtual_grid(
+                    order.len(),
+                    (card_width, height + 52.0),
+                    move |_: &State, index| format!("game-{}", keys[index].0).into(),
+                    move |s: &State, index| {
+                        s.game(&order[index])
+                            .map_or_else(el, |game| sized_card(s, game, &palette, card_width))
+                    },
+                )
+                .virtual_grid_cols(column_count)
+                .on_visible_rows(|s: &mut State, visible| {
+                    s.library_start
+                        .store(visible.start, std::sync::atomic::Ordering::Relaxed);
+                    false
+                });
         }
-        let start = state.library_start.clone();
-        let stride = if state.appearance.library_layout == LibraryLayout::Tiles {
-            card_width * 0.6 + 70.0
-        } else {
-            card_width * 1.5 + 70.0
-        };
         col()
             .key("library-scroll")
             .grow(1.0)
@@ -495,16 +491,6 @@ fn grid_view(state: &State, kit: &Kit, layers: &mut Vec<El>, window_width: f32) 
                 stick_bottom: false,
             })
             .scroll_edge_fade(24.0)
-            .on_scroll_offset(move |position| {
-                let first = (position.offset[1].max(0.0) / stride)
-                    .floor()
-                    .to_usize()
-                    .unwrap_or(0);
-                start.store(
-                    first.saturating_mul(column_count),
-                    std::sync::atomic::Ordering::Relaxed,
-                );
-            })
             .child(cards)
     };
     let mut collection = col()
