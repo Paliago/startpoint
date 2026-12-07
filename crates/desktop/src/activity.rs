@@ -5,10 +5,18 @@ use crate::{
 use chrono::{Datelike, Duration, Utc};
 use num_traits::ToPrimitive;
 use rune::{El, col, el, row};
-use rune_kit::Kit;
+use rune_kit::{BarChart, DateField, DateValue, Kit};
 use std::collections::BTreeMap;
 
-pub fn view(state: &State, kit: &Kit) -> El {
+pub fn date_value(date: chrono::NaiveDate) -> Option<DateValue> {
+    DateValue::new(
+        date.year(),
+        date.month().try_into().ok()?,
+        date.day().try_into().ok()?,
+    )
+}
+
+pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
     let mut totals = BTreeMap::new();
     let mut dates = BTreeMap::new();
     let mut launches = 0_u64;
@@ -93,38 +101,21 @@ pub fn view(state: &State, kit: &Kit) -> El {
     for (id, count) in ranked.iter().take(5) {
         let selected = id.clone();
         let title = state.game(id).map_or("Removed game", |game| game.title());
-        let fraction = count.to_f32().unwrap_or(0.0) / maximum;
+        let name = format!("{title}: {count} launches");
         games = games.child(
-            col()
-                .key(format!("activity-game-{}", id.0))
+            el().key(format!("activity-game-{}", id.0))
                 .w_full()
-                .gap(8.0)
                 .role("button")
-                .label(title)
+                .label(name)
                 .focusable(true)
                 .cursor(rune::Cursor::Pointer)
                 .child(
-                    row()
-                        .w_full()
-                        .justify_between()
-                        .gap(16.0)
-                        .child(label(title, 13.0, 500.0, kit).truncate().min_w(0.0))
-                        .child(
-                            label(format!("{count} launches"), 11.0, 400.0, kit)
-                                .color(kit.c.text_muted),
-                        ),
-                )
-                .child(
-                    el().w_full()
-                        .h(6.0)
-                        .radius(3.0)
-                        .fill(kit.c.text_base.alpha(0.06))
-                        .child(
-                            el().w_frac(fraction)
-                                .h_full()
-                                .radius(3.0)
-                                .fill(kit.c.text_accent.alpha(0.75)),
-                        ),
+                    BarChart::new(format!("launches-{}", id.0))
+                        .horizontal()
+                        .range(0.0, maximum)
+                        .bar(title, count.to_f32().unwrap_or(0.0))
+                        .format(|n| format!("{n:.0} launches"))
+                        .build(kit),
                 )
                 .on_press_tx(move |s: &mut State, tx| {
                     if s.game(&selected).is_some() {
@@ -138,6 +129,25 @@ pub fn view(state: &State, kit: &Kit) -> El {
     }
     if ranked.is_empty() {
         games = games.child(hint("Launch a game from Startpoint to begin building your activity history. Existing last-played dates are not counted as recorded sessions.", kit));
+    }
+    let mut date = DateField::new(&state.activity_date_field)
+        .key("activity-date-picker")
+        .label("Jump to launch date")
+        .on_edit(|s: &mut State| &mut s.activity_date_field)
+        .on_commit(|s: &mut State, value| {
+            if let Some(value) = value {
+                s.open_activity_date(format!(
+                    "{:04}-{:02}-{:02}",
+                    value.year(),
+                    value.month(),
+                    value.day()
+                ));
+            } else {
+                s.activity_date = None;
+            }
+        });
+    if let Some(today) = date_value(today) {
+        date = date.max(today).today(today);
     }
     col()
         .key("activity-dashboard")
@@ -158,6 +168,7 @@ pub fn view(state: &State, kit: &Kit) -> El {
                             label("Last 26 weeks · UTC", 11.0, 400.0, kit).color(kit.c.text_muted),
                         ),
                 )
+                .child(date.build(kit, layers))
                 .child(col().w_full().scroll_x().child(weeks))
                 .child(hint(
                     "Each square is one day. Select a day to inspect its launches below.",

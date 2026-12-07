@@ -42,7 +42,7 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         Screen::Recents | Screen::Library => {
             crate::library::view(state, cx, &content_kit, &mut layers)
         }
-        Screen::Activity => scroll(crate::activity::view(state, &kit)),
+        Screen::Activity => scroll(crate::activity::view(state, &kit, &mut layers)),
         Screen::Settings => scroll(crate::settings::view(state, &kit, &mut layers)),
         Screen::ComponentEffects => crate::component_effects::view(state, &kit, &mut layers),
     };

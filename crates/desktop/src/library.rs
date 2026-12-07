@@ -1218,7 +1218,7 @@ pub fn activity(state: &State, kit: &Kit) -> El {
     if state.activity_date.is_some() {
         content = content.child(
             button("Show all activity")
-                .on_press(|s: &mut State| s.activity_date = None)
+                .on_press(|s: &mut State| s.set_activity_date(None))
                 .build(kit),
         );
     }

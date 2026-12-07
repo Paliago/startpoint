@@ -172,6 +172,7 @@ pub struct State {
     credential_job: Option<JobId>,
     artwork_refresh_pending: bool,
     pub activity_date: Option<String>,
+    pub activity_date_field: rune_kit::DateFieldState,
     pub detail_closed: bool,
     pub host_sender: async_channel::Sender<HostEvent>,
     pub wake: Option<Waker>,
@@ -314,6 +315,7 @@ impl State {
             credential_job: None,
             artwork_refresh_pending: false,
             activity_date: None,
+            activity_date_field: Default::default(),
             detail_closed: false,
             host_sender,
             wake: None,
@@ -759,7 +761,7 @@ impl State {
         self.search = TextEdit::new("");
         self.open_select = None;
         self.context = None;
-        self.activity_date = None;
+        self.set_activity_date(None);
     }
 
     pub fn set_filter(&mut self, filter: LibraryFilter) {
@@ -792,10 +794,19 @@ impl State {
         self.record_navigation(previous);
     }
 
+    pub fn set_activity_date(&mut self, date: Option<String>) {
+        let value = date
+            .as_deref()
+            .and_then(|date| chrono::NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
+            .and_then(crate::activity::date_value);
+        self.activity_date_field.set_value(value);
+        self.activity_date = date;
+    }
+
     pub fn open_activity_date(&mut self, date: String) {
         let previous = self.navigation_location();
         self.reset_navigation(Screen::Activity);
-        self.activity_date = Some(date);
+        self.set_activity_date(Some(date));
         self.record_navigation(previous);
     }
 
@@ -864,7 +875,7 @@ impl State {
         self.selected = location.selected;
         self.sort = location.sort;
         self.sort_reverse = location.sort_reverse;
-        self.activity_date = location.activity_date;
+        self.set_activity_date(location.activity_date);
         self.detail_closed = location.detail_closed;
         self.reconcile_selection();
         self.refresh_library_order();
