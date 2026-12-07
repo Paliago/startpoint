@@ -1,0 +1,169 @@
+games,scenario,round,build,first_ms,mean_ms,p50_ms,p95_ms,max_ms,peak_mib
+45,Library scroll,1,before,8.08,0.677,0.614,1.13,8.084,42.65625
+45,Library scroll,1,after,8.0,0.544,0.495,0.946,8.004,42.46875
+45,Library scroll,2,after,8.26,0.5,0.446,1.015,8.256,42.328125
+45,Library scroll,2,before,7.95,0.504,0.454,0.947,7.951,42.40625
+45,Library scroll,3,before,7.96,0.507,0.449,0.952,7.963,42.609375
+45,Library scroll,3,after,8.17,0.512,0.449,1.06,8.174,42.5
+45,Library scroll,4,after,8.0,0.544,0.46,1.106,8.0,42.609375
+45,Library scroll,4,before,8.3,4.505,3.835,12.067,29.643,43.046875
+45,Library scroll,5,before,11.24,0.761,0.714,1.284,11.245,42.734375
+45,Library scroll,5,after,8.76,0.735,0.685,1.316,8.758,42.734375
+45,Library scroll,6,after,9.82,0.786,0.714,1.379,9.823,42.953125
+45,Library scroll,6,before,9.12,0.774,0.696,1.413,9.118,42.765625
+45,Library scroll,7,before,9.3,0.753,0.694,1.363,9.305,42.75
+45,Library scroll,7,after,9.22,0.771,0.704,1.362,9.219,42.6875
+45,Library resize,1,before,8.73,1.311,1.348,2.224,8.732,41.5625
+45,Library resize,1,after,9.03,1.786,1.527,5.29,9.026,41.640625
+45,Library resize,2,after,13.3,1.226,1.269,2.259,13.305,41.5625
+45,Library resize,2,before,8.62,1.202,1.422,1.866,8.618,41.71875
+45,Library resize,3,before,9.11,1.23,1.286,2.236,9.108,41.625
+45,Library resize,3,after,8.58,1.906,1.633,4.044,11.576,41.8125
+45,Library resize,4,after,11.23,1.829,1.653,4.324,11.233,41.890625
+45,Library resize,4,before,10.27,1.224,1.396,1.905,10.272,41.53125
+45,Library resize,5,before,8.56,1.212,1.404,1.774,8.564,41.515625
+45,Library resize,5,after,9.01,1.164,1.219,1.927,9.014,41.6875
+45,Library resize,6,after,10.11,1.73,1.505,5.025,10.108,41.625
+45,Library resize,6,before,8.69,1.339,1.555,2.118,8.692,41.359375
+45,Library resize,7,before,9.25,1.666,1.461,5.76,11.147,41.796875
+45,Library resize,7,after,11.23,1.577,1.504,3.092,11.226,41.8125
+45,Infinite Wall scroll,1,before,8.01,0.965,0.896,1.741,8.012,43.4375
+45,Infinite Wall scroll,1,after,7.7,0.95,0.87,1.742,7.696,43.546875
+45,Infinite Wall scroll,2,after,8.08,0.92,0.878,1.603,8.083,43.53125
+45,Infinite Wall scroll,2,before,7.33,0.895,0.853,1.58,7.328,43.484375
+45,Infinite Wall scroll,3,before,7.94,1.022,0.929,1.748,7.939,43.421875
+45,Infinite Wall scroll,3,after,7.82,1.046,0.973,1.798,7.819,43.671875
+45,Infinite Wall scroll,4,after,8.15,0.978,0.915,1.548,8.151,43.515625
+45,Infinite Wall scroll,4,before,8.08,0.943,0.87,1.629,8.077,43.390625
+45,Infinite Wall scroll,5,before,7.86,0.843,0.789,1.517,7.861,43.328125
+45,Infinite Wall scroll,5,after,7.81,0.901,0.865,1.61,7.808,43.5625
+45,Infinite Wall scroll,6,after,7.89,0.916,0.878,1.536,7.888,43.5625
+45,Infinite Wall scroll,6,before,7.71,1.557,0.982,4.291,8.366,43.625
+45,Infinite Wall scroll,7,before,12.83,1.107,0.945,2.012,12.835,43.546875
+45,Infinite Wall scroll,7,after,7.04,0.791,0.742,1.404,7.04,43.484375
+45,Search and reveal,1,before,9.06,0.467,0.442,0.812,9.057,44.515625
+45,Search and reveal,1,after,8.85,0.461,0.44,0.888,8.852,44.40625
+45,Search and reveal,2,after,8.71,0.498,0.467,0.992,8.712,44.359375
+45,Search and reveal,2,before,8.58,0.472,0.44,0.894,8.58,44.484375
+45,Search and reveal,3,before,9.13,0.662,0.559,1.298,9.13,44.421875
+45,Search and reveal,3,after,9.62,0.523,0.471,0.917,9.62,44.484375
+45,Search and reveal,4,after,8.48,0.497,0.454,0.989,8.484,44.28125
+45,Search and reveal,4,before,8.65,0.559,0.554,0.839,8.651,44.328125
+45,Search and reveal,5,before,8.71,0.581,0.556,0.949,8.709,44.703125
+45,Search and reveal,5,after,9.58,0.581,0.504,1.046,9.583,44.71875
+45,Search and reveal,6,after,9.38,0.529,0.464,1.065,9.384,44.671875
+45,Search and reveal,6,before,9.1,0.538,0.472,1.098,9.105,44.546875
+45,Search and reveal,7,before,8.72,0.501,0.476,0.774,8.725,44.390625
+45,Search and reveal,7,after,9.17,0.503,0.449,1.025,9.168,44.40625
+45,Journal typing,1,before,7.79,0.392,0.301,0.814,7.787,41.078125
+45,Journal typing,1,after,7.64,0.386,0.296,0.772,7.64,41.265625
+45,Journal typing,2,after,7.53,0.42,0.312,0.905,7.529,41.15625
+45,Journal typing,2,before,8.26,0.397,0.304,0.833,8.263,41.296875
+45,Journal typing,3,before,8.13,0.508,0.416,1.055,8.131,41.375
+45,Journal typing,3,after,8.53,0.556,0.45,1.061,8.527,41.09375
+45,Journal typing,4,after,8.42,0.382,0.281,0.892,8.422,41.25
+45,Journal typing,4,before,8.2,0.406,0.298,0.86,8.196,40.984375
+45,Journal typing,5,before,7.89,0.42,0.334,0.828,7.894,41.171875
+45,Journal typing,5,after,7.7,0.401,0.296,0.82,7.695,41.171875
+45,Journal typing,6,after,8.42,0.521,0.421,1.089,8.417,41.15625
+45,Journal typing,6,before,7.63,0.46,0.425,0.814,7.629,41.15625
+45,Journal typing,7,before,10.37,0.451,0.346,0.997,10.37,41.15625
+45,Journal typing,7,after,8.83,0.552,0.448,1.072,8.831,41.125
+45,Settings navigation,1,before,8.14,0.451,0.401,0.548,8.142,42.0
+45,Settings navigation,1,after,7.92,0.446,0.399,0.564,7.917,42.125
+45,Settings navigation,2,after,8.22,0.545,0.478,0.793,8.225,42.375
+45,Settings navigation,2,before,13.62,0.557,0.481,0.76,13.625,42.484375
+45,Settings navigation,3,before,8.89,0.466,0.405,0.681,8.891,42.125
+45,Settings navigation,3,after,8.8,0.45,0.396,0.561,8.799,42.359375
+45,Settings navigation,4,after,8.21,0.469,0.406,0.66,8.213,42.0625
+45,Settings navigation,4,before,8.33,0.464,0.411,0.612,8.332,42.234375
+45,Settings navigation,5,before,8.66,0.458,0.405,0.643,8.663,42.234375
+45,Settings navigation,5,after,8.22,0.459,0.407,0.604,8.22,42.140625
+45,Settings navigation,6,after,8.09,0.463,0.401,0.583,8.092,42.15625
+45,Settings navigation,6,before,11.72,0.472,0.4,0.679,11.72,42.28125
+45,Settings navigation,7,before,8.87,0.448,0.398,0.593,8.873,42.078125
+45,Settings navigation,7,after,8.78,0.448,0.393,0.592,8.783,42.234375
+45,Animated effects,1,before,7.78,0.412,0.381,0.576,7.777,40.3125
+45,Animated effects,1,after,8.15,0.392,0.363,0.51,8.155,40.34375
+45,Animated effects,2,after,7.94,0.397,0.372,0.555,7.939,40.265625
+45,Animated effects,2,before,7.83,0.387,0.351,0.533,7.834,40.25
+45,Animated effects,3,before,7.55,0.389,0.357,0.512,7.552,40.09375
+45,Animated effects,3,after,8.34,0.45,0.39,0.809,8.338,40.3125
+45,Animated effects,4,after,13.23,0.427,0.386,0.592,13.226,40.25
+45,Animated effects,4,before,7.61,0.39,0.357,0.527,7.605,40.203125
+45,Animated effects,5,before,8.39,0.402,0.37,0.586,8.387,40.140625
+45,Animated effects,5,after,7.59,0.382,0.351,0.513,7.589,40.421875
+45,Animated effects,6,after,7.83,0.391,0.358,0.556,7.825,40.296875
+45,Animated effects,6,before,7.79,0.406,0.377,0.536,7.793,40.234375
+45,Animated effects,7,before,7.83,0.391,0.359,0.533,7.834,40.296875
+45,Animated effects,7,after,7.67,0.384,0.354,0.515,7.673,40.25
+45,Toolbar hover,1,before,8.7,0.533,0.512,0.661,8.699,41.015625
+45,Toolbar hover,1,after,8.39,0.51,0.477,0.649,8.393,41.046875
+45,Toolbar hover,2,after,8.68,0.502,0.469,0.682,8.684,41.125
+45,Toolbar hover,2,before,8.86,0.489,0.467,0.622,8.856,41.421875
+45,Toolbar hover,3,before,9.01,0.536,0.513,0.714,9.006,40.9375
+45,Toolbar hover,3,after,8.98,0.531,0.503,0.736,8.984,41.09375
+45,Toolbar hover,4,after,8.44,0.757,0.545,1.973,8.436,41.171875
+45,Toolbar hover,4,before,8.51,0.51,0.478,0.67,8.514,40.9375
+45,Toolbar hover,5,before,9.01,0.501,0.471,0.627,9.007,41.390625
+45,Toolbar hover,5,after,8.02,0.509,0.476,0.653,8.019,40.890625
+45,Toolbar hover,6,after,8.47,0.512,0.488,0.649,8.474,40.90625
+45,Toolbar hover,6,before,8.1,0.506,0.474,0.658,8.103,40.921875
+45,Toolbar hover,7,before,8.08,0.488,0.453,0.667,8.08,40.921875
+45,Toolbar hover,7,after,8.6,0.559,0.513,0.813,8.604,41.109375
+45,Cover import,1,before,8.39,1.823,0.454,1.164,155.32,89.546875
+45,Cover import,1,after,8.06,1.895,0.504,0.989,163.1,90.9375
+45,Cover import,2,after,8.11,1.704,0.383,0.986,152.013,89.90625
+45,Cover import,2,before,8.24,1.71,0.362,0.948,154.715,89.71875
+45,Cover import,3,before,8.31,1.615,0.306,0.773,150.765,89.34375
+45,Cover import,3,after,8.3,1.695,0.338,0.891,154.481,90.265625
+45,Cover import,4,after,8.08,1.623,0.298,0.771,151.469,89.640625
+45,Cover import,4,before,7.3,1.605,0.272,0.731,152.494,88.34375
+45,Cover import,5,before,7.34,1.605,0.289,0.617,150.033,88.421875
+45,Cover import,5,after,7.73,1.646,0.293,0.773,154.341,90.234375
+45,Cover import,6,after,7.41,1.59,0.29,0.733,149.553,88.40625
+45,Cover import,6,before,7.39,1.591,0.284,0.724,149.577,88.515625
+45,Cover import,7,before,7.76,1.625,0.285,0.724,153.36,90.828125
+45,Cover import,7,after,7.51,1.607,0.292,0.752,149.212,88.671875
+1000,Library scroll,1,before,10.0,0.594,0.488,1.152,9.998,45.90625
+1000,Library scroll,1,after,9.21,0.587,0.5,1.199,9.21,45.515625
+1000,Library scroll,2,after,9.23,0.579,0.489,1.261,9.229,45.453125
+1000,Library scroll,2,before,9.69,0.575,0.477,1.236,9.685,45.5
+1000,Library scroll,3,before,9.37,0.608,0.519,1.166,9.374,45.8125
+1000,Library scroll,3,after,9.16,0.578,0.481,1.281,9.165,45.296875
+1000,Library scroll,4,after,9.23,0.609,0.503,1.512,9.23,45.421875
+1000,Library scroll,4,before,9.84,0.593,0.497,1.215,9.837,45.6875
+1000,Library scroll,5,before,9.81,0.631,0.519,1.503,9.813,45.953125
+1000,Library scroll,5,after,10.34,0.559,0.474,1.215,10.34,45.515625
+1000,Library scroll,6,after,8.88,0.556,0.469,1.196,8.883,45.296875
+1000,Library scroll,6,before,9.16,0.746,0.555,1.62,9.159,45.6875
+1000,Library scroll,7,before,9.81,0.597,0.504,1.068,9.813,45.828125
+1000,Library scroll,7,after,10.53,0.641,0.502,1.434,10.526,45.6875
+1000,Library resize,1,before,10.55,1.486,1.751,2.335,10.547,45.59375
+1000,Library resize,1,after,9.92,1.274,1.474,2.104,9.921,45.25
+1000,Library resize,2,after,9.03,1.065,1.309,1.734,9.025,44.5
+1000,Library resize,2,before,9.14,1.059,1.262,1.627,9.143,44.59375
+1000,Library resize,3,before,10.9,1.266,1.46,2.318,10.896,44.84375
+1000,Library resize,3,after,10.11,1.204,1.429,1.982,10.107,44.703125
+1000,Library resize,4,after,8.97,1.032,1.213,1.609,8.971,44.5
+1000,Library resize,4,before,12.68,1.424,1.761,2.369,12.685,44.640625
+1000,Library resize,5,before,9.29,1.038,1.228,1.628,9.286,44.640625
+1000,Library resize,5,after,9.12,1.051,1.209,2.0,9.124,44.625
+1000,Library resize,6,after,9.79,1.147,1.243,2.142,9.787,45.09375
+1000,Library resize,6,before,8.97,0.988,1.199,1.536,8.968,44.484375
+1000,Library resize,7,before,9.44,1.08,1.221,1.85,9.437,44.71875
+1000,Library resize,7,after,10.9,1.342,1.526,2.196,10.903,44.5625
+1000,Infinite Wall scroll,1,before,7.67,0.753,0.667,2.097,7.665,49.453125
+1000,Infinite Wall scroll,1,after,7.53,0.941,0.848,1.842,7.527,49.6875
+1000,Infinite Wall scroll,2,after,8.1,0.806,0.711,2.088,8.098,49.515625
+1000,Infinite Wall scroll,2,before,7.68,0.782,0.683,2.163,7.678,49.5625
+1000,Infinite Wall scroll,3,before,7.59,0.786,0.664,1.879,7.59,49.5
+1000,Infinite Wall scroll,3,after,7.6,0.795,0.668,1.887,7.6,49.671875
+1000,Infinite Wall scroll,4,after,8.0,0.867,0.734,2.057,7.995,49.65625
+1000,Infinite Wall scroll,4,before,8.85,0.778,0.679,2.253,8.849,49.40625
+1000,Infinite Wall scroll,5,before,8.07,0.963,0.898,2.474,8.066,49.859375
+1000,Infinite Wall scroll,5,after,8.18,0.936,0.844,2.278,8.184,50.125
+1000,Infinite Wall scroll,6,after,7.67,0.931,0.826,2.178,7.672,50.484375
+1000,Infinite Wall scroll,6,before,8.17,0.922,0.758,2.404,8.171,50.28125
+1000,Infinite Wall scroll,7,before,8.05,1.029,0.819,2.63,8.05,49.640625
+1000,Infinite Wall scroll,7,after,8.37,0.912,0.757,2.424,8.366,49.6875

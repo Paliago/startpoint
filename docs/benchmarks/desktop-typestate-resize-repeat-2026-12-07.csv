@@ -1,0 +1,15 @@
+scenario,round,build,first_ms,mean_ms,p50_ms,p95_ms,max_ms,peak_mib
+Library resize,1,before,8.93,1.086,1.003,1.746,8.925,41.5625
+Library resize,1,after,8.72,1.229,1.408,1.802,8.716,41.515625
+Library resize,2,after,8.3,1.098,1.181,1.811,8.298,41.5
+Library resize,2,before,8.49,1.069,1.201,1.731,8.494,41.484375
+Library resize,3,before,8.24,1.185,1.392,1.837,8.241,41.296875
+Library resize,3,after,8.24,1.201,1.338,2.013,8.239,41.375
+Library resize,4,after,8.59,1.379,1.038,3.571,8.59,41.640625
+Library resize,4,before,10.19,1.312,1.12,3.38,10.191,41.28125
+Library resize,5,before,8.29,1.135,1.243,1.815,8.29,41.71875
+Library resize,5,after,8.77,1.36,1.066,3.52,8.768,41.640625
+Library resize,6,after,11.02,0.829,0.911,1.425,11.019,41.359375
+Library resize,6,before,7.95,1.352,1.041,3.389,7.948,41.234375
+Library resize,7,before,8.72,0.909,0.953,1.827,8.721,41.484375
+Library resize,7,after,8.05,1.123,1.19,1.76,8.053,41.578125
