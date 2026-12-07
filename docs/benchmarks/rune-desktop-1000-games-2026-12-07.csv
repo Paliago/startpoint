@@ -1,0 +1,43 @@
+scenario,round,build,first_ms,mean_ms,p50_ms,p95_ms,max_ms,peak_mib
+Library scroll,1,before,9.67,0.677,0.602,1.218,9.673,45.859375
+Library scroll,1,after,9.77,0.658,0.527,1.439,9.774,45.734375
+Library scroll,2,after,9.55,0.662,0.551,1.283,9.55,45.609375
+Library scroll,2,before,9.8,0.82,0.741,1.534,9.798,45.390625
+Library scroll,3,before,10.15,1.055,0.699,3.414,12.761,45.59375
+Library scroll,3,after,9.94,0.677,0.612,1.305,9.939,46.015625
+Library scroll,4,after,9.41,0.682,0.628,1.287,9.409,45.484375
+Library scroll,4,before,11.32,0.719,0.644,1.327,11.315,45.40625
+Library scroll,5,before,9.66,0.687,0.609,1.232,9.662,45.4375
+Library scroll,5,after,9.92,0.757,0.675,1.519,9.924,45.875
+Library scroll,6,after,9.6,0.687,0.58,1.347,9.596,45.734375
+Library scroll,6,before,10.69,0.677,0.581,1.336,10.693,45.34375
+Library scroll,7,before,10.52,0.657,0.582,1.203,10.523,45.46875
+Library scroll,7,after,9.47,0.704,0.631,1.33,9.473,45.5
+Library resize,1,before,9.76,1.549,1.893,2.609,9.757,45.015625
+Library resize,1,after,9.42,1.348,1.463,2.422,9.422,45.203125
+Library resize,2,after,10.18,1.231,1.42,1.986,10.175,44.875
+Library resize,2,before,10.51,1.499,1.865,2.522,10.509,44.578125
+Library resize,3,before,9.72,1.734,2.141,2.744,9.72,44.5
+Library resize,3,after,10.21,1.432,1.646,2.388,10.21,44.828125
+Library resize,4,after,9.44,1.363,1.524,2.195,9.441,44.71875
+Library resize,4,before,9.83,1.554,1.953,2.546,9.826,44.515625
+Library resize,5,before,10.26,1.561,1.891,2.645,10.264,44.625
+Library resize,5,after,9.35,1.303,1.577,2.172,9.351,44.75
+Library resize,6,after,9.39,1.313,1.499,2.194,9.393,44.65625
+Library resize,6,before,11.11,1.732,2.173,2.799,11.112,44.734375
+Library resize,7,before,9.75,1.673,2.123,2.816,9.749,44.53125
+Library resize,7,after,10.58,1.463,1.723,2.315,10.576,45.046875
+Infinite Wall scroll,1,before,8.09,1.018,0.921,2.296,8.093,49.484375
+Infinite Wall scroll,1,after,7.82,1.043,0.963,2.333,7.819,50.34375
+Infinite Wall scroll,2,after,8.38,1.157,1.1,2.582,8.377,50.359375
+Infinite Wall scroll,2,before,10.2,1.297,1.12,2.545,10.198,49.53125
+Infinite Wall scroll,3,before,8.42,1.274,1.113,2.529,8.422,49.75
+Infinite Wall scroll,3,after,8.7,0.95,0.836,2.46,8.696,49.765625
+Infinite Wall scroll,4,after,8.56,1.743,1.245,5.959,9.294,50.5625
+Infinite Wall scroll,4,before,10.32,1.41,1.073,4.06,10.324,50.140625
+Infinite Wall scroll,5,before,8.87,1.06,0.957,2.435,8.874,49.71875
+Infinite Wall scroll,5,after,8.79,0.927,0.841,2.396,8.785,50.125
+Infinite Wall scroll,6,after,8.96,0.983,0.874,2.608,8.959,50.234375
+Infinite Wall scroll,6,before,9.14,1.467,0.987,4.099,9.135,49.609375
+Infinite Wall scroll,7,before,8.32,0.908,0.801,2.21,8.32,50.296875
+Infinite Wall scroll,7,after,7.99,0.92,0.832,2.059,7.99,49.671875
