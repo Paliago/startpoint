@@ -91,6 +91,18 @@ def main():
         parser.error("The two executables are identical")
     if args.rounds < 1:
         parser.error("--rounds must be positive")
+    counts = {}
+    for build, binary in binaries.items():
+        # A headless flag makes Startpoint's diagnostics use a temporary example database.
+        result = subprocess.run([binary, "--diagnostics", "--list-scenes"], check=True,
+                                capture_output=True, text=True, timeout=60)
+        match = re.search(r"^Installed games: (\d+)$", result.stdout, re.MULTILINE)
+        if not match:
+            parser.error(f"Could not verify the {build} example library size")
+        counts[build] = int(match[1])
+    if counts["before"] != counts["after"]:
+        parser.error(f"Example library sizes differ: {counts}")
+    print(f"Verified {counts['before']} example games in both builds.", flush=True)
     with tempfile.TemporaryDirectory() as directory, args.csv.open("w", newline="") as output:
         script = Path(directory) / "input.json"
         cover = Path(directory) / "cover.png"
