@@ -477,6 +477,13 @@ fn details(state: &State, kit: &Kit) -> El {
     )
 }
 
+fn shortcut_label(shortcut: &SteamShortcut) -> String {
+    format!(
+        "{} · account {} · {}",
+        shortcut.name, shortcut.account_id, shortcut.app_id
+    )
+}
+
 fn launch(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
     let current = match state.editor.launch_mode {
         LaunchMode::Default => "Launcher default",
@@ -605,24 +612,14 @@ fn launch(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
                 .settings
                 .steam_shortcuts
                 .iter()
-                .map(|shortcut| {
-                    format!(
-                        "{} · account {} · {}",
-                        shortcut.name, shortcut.account_id, shortcut.app_id
-                    )
-                })
+                .map(shortcut_label)
                 .collect();
             let refs: Vec<_> = options.iter().map(String::as_str).collect();
             let current = state
                 .editor
                 .shortcut
                 .as_ref()
-                .map(|shortcut| {
-                    format!(
-                        "{} · account {} · {}",
-                        shortcut.name, shortcut.account_id, shortcut.app_id
-                    )
-                })
+                .map(shortcut_label)
                 .unwrap_or_default();
             body = body
                 .child(choice(
@@ -636,12 +633,7 @@ fn launch(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
                             .settings
                             .steam_shortcuts
                             .iter()
-                            .find(|shortcut| {
-                                format!(
-                                    "{} · account {} · {}",
-                                    shortcut.name, shortcut.account_id, shortcut.app_id
-                                ) == value
-                            })
+                            .find(|shortcut| shortcut_label(shortcut) == value)
                             .cloned();
                     },
                     kit,

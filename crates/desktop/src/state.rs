@@ -1234,28 +1234,31 @@ impl State {
     }
 
     pub fn open_path(&mut self, path: PathBuf) {
-        if self.headless {
-            self.error = Some("Opening external applications is disabled headlessly.".into());
-            return;
-        }
-        let sender = self.host_sender.clone();
-        self.spawn("startpoint-open-path", move || {
-            let result = open::that(path)
-                .map(|_| "Opened folder".into())
-                .map_err(|error| error.to_string());
-            let _ = sender.try_send(HostEvent::Result(result));
-        });
+        self.open_external(path, "startpoint-open-path", "Opened folder");
     }
 
     pub fn open_key_page(&mut self) {
+        self.open_external(
+            "https://www.steamgriddb.com/profile/preferences/api",
+            "startpoint-open-website",
+            "Opened SteamGridDB",
+        );
+    }
+
+    fn open_external(
+        &mut self,
+        target: impl AsRef<std::ffi::OsStr> + Send + 'static,
+        worker: &str,
+        message: &'static str,
+    ) {
         if self.headless {
             self.error = Some("Opening external applications is disabled headlessly.".into());
             return;
         }
         let sender = self.host_sender.clone();
-        self.spawn("startpoint-open-website", move || {
-            let result = open::that("https://www.steamgriddb.com/profile/preferences/api")
-                .map(|_| "Opened SteamGridDB".into())
+        self.spawn(worker, move || {
+            let result = open::that(target)
+                .map(|_| message.into())
                 .map_err(|error| error.to_string());
             let _ = sender.try_send(HostEvent::Result(result));
         });
