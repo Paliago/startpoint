@@ -79,6 +79,7 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
                     .label(format!("{key}: {count} launches"))
                     .help(format!("{key} · {count} launches"))
                     .focusable(true)
+                    .press_on_return()
                     .cursor(rune::Cursor::Pointer)
                     .on_press(move |s: &mut State| s.open_activity_date(key.clone()));
             }
@@ -108,6 +109,7 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
                 .role("button")
                 .label(name)
                 .focusable(true)
+                .press_on_return()
                 .cursor(rune::Cursor::Pointer)
                 .child(
                     BarChart::new(format!("launches-{}", id.0))
