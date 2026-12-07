@@ -3,20 +3,88 @@ use rune::{El, FileDialogOptions, TextEdit, col, el, row};
 use rune_kit::{Kit, SegmentedControl};
 use startpoint_sdk::*;
 
+struct PendingRequest {
+    job: JobId,
+}
+
+enum Request<T> {
+    Empty,
+    Pending(PendingRequest),
+    Received(T),
+}
+
+impl PendingRequest {
+    fn receive<T>(&self, job: JobId, value: T) -> Option<Request<T>> {
+        (self.job == job).then_some(Request::Received(value))
+    }
+}
+
+impl<T> Request<T> {
+    fn submitted(job: Option<JobId>) -> Self {
+        match job {
+            Some(job) => Self::Pending(PendingRequest { job }),
+            None => Self::Empty,
+        }
+    }
+
+    fn pending_job(&self) -> Option<JobId> {
+        match self {
+            Self::Pending(request) => Some(request.job),
+            _ => None,
+        }
+    }
+
+    fn receive(&mut self, job: JobId, value: T) {
+        if let Self::Pending(request) = self
+            && let Some(received) = request.receive(job, value)
+        {
+            *self = received;
+        }
+    }
+}
+
+struct ArtworkPage {
+    images: Vec<ArtworkCandidate>,
+    has_more: bool,
+}
+
 pub struct ArtworkBrowser {
     pub kind: ArtworkKind,
     pub online: bool,
     pub identifying: bool,
     pub query: TextEdit,
-    pub matches: Vec<ArtworkGame>,
+    search: Request<Vec<ArtworkGame>>,
     pub match_limit: usize,
     pub remote: Option<ArtworkGame>,
-    pub candidates: Vec<ArtworkCandidate>,
+    results: Request<ArtworkPage>,
     pub page: u32,
     pub saved_page: usize,
-    pub has_more: bool,
-    pub search_job: Option<JobId>,
-    pub page_job: Option<JobId>,
+}
+
+impl ArtworkBrowser {
+    pub fn candidates(&self) -> &[ArtworkCandidate] {
+        match &self.results {
+            Request::Received(page) => &page.images,
+            _ => &[],
+        }
+    }
+
+    pub fn receive_games(&mut self, job: JobId, games: Vec<ArtworkGame>) {
+        self.search.receive(job, games);
+    }
+
+    pub fn receive_page(
+        &mut self,
+        job: JobId,
+        kind: ArtworkKind,
+        page: u32,
+        images: Vec<ArtworkCandidate>,
+        has_more: bool,
+    ) {
+        if self.kind == kind && self.page == page {
+            self.results.receive(job, ArtworkPage { images, has_more });
+        }
+    }
 }
 
 impl Default for ArtworkBrowser {
@@ -26,15 +94,12 @@ impl Default for ArtworkBrowser {
             online: false,
             identifying: false,
             query: TextEdit::new(""),
-            matches: Vec::new(),
+            search: Request::Empty,
             match_limit: 24,
             remote: None,
-            candidates: Vec::new(),
+            results: Request::Empty,
             page: 1,
             saved_page: 0,
-            has_more: false,
-            search_job: None,
-            page_job: None,
         }
     }
 }
@@ -49,13 +114,12 @@ impl State {
             self.error = Some("Enter a game name, SteamGridDB URL or #ID.".into());
             return;
         }
-        self.editor.artwork.matches.clear();
         self.editor.artwork.match_limit = 24;
-        self.editor.artwork.search_job = self.submit(Command::SearchArtworkGames {
+        self.editor.artwork.search = Request::submitted(self.submit(Command::SearchArtworkGames {
             provider_id: "steamgriddb".into(),
             game_id,
             query,
-        });
+        }));
     }
 
     pub fn load_artwork_page(&mut self, page: u32) {
@@ -69,24 +133,20 @@ impl State {
             .as_ref()
             .map(|game| game.id.clone());
         self.editor.artwork.page = page.max(1);
-        self.editor.artwork.has_more = false;
-        self.editor.artwork.candidates.clear();
-        self.editor.artwork.page_job = self.submit(Command::ListArtwork {
+        self.editor.artwork.results = Request::submitted(self.submit(Command::ListArtwork {
             provider_id: "steamgriddb".into(),
             game_id,
             remote_game_id,
             kind: self.editor.artwork.kind,
             page: self.editor.artwork.page,
-        });
+        }));
     }
 
     pub fn set_artwork_kind(&mut self, kind: ArtworkKind) {
         self.editor.artwork.kind = kind;
         self.editor.artwork.saved_page = 0;
-        self.editor.artwork.candidates.clear();
-        self.editor.artwork.page_job = None;
+        self.editor.artwork.results = Request::Empty;
         self.editor.artwork.page = 1;
-        self.editor.artwork.has_more = false;
         if self.editor.artwork.online {
             self.load_artwork_page(1);
         }
@@ -173,7 +233,8 @@ pub fn view(state: &State, kit: &Kit, _: &mut Vec<El>) -> El {
         if !browser.identifying {
             body = body.child(pagination(state, kit));
             let mut images = row().w_full().flex_wrap().gap(12.0);
-            for candidate in &browser.candidates {
+            let candidates = browser.candidates();
+            for candidate in candidates {
                 let candidate = candidate.clone();
                 let thumbnail = candidate
                     .preview_path
@@ -206,9 +267,9 @@ pub fn view(state: &State, kit: &Kit, _: &mut Vec<El>) -> El {
                         ),
                 );
             }
-            if browser.candidates.is_empty() {
+            if candidates.is_empty() {
                 images = images.child(hint(
-                    if state.job_active(browser.page_job) {
+                    if state.job_active(browser.results.pending_job()) {
                         "Loading artwork…"
                     } else {
                         "No images on this page."
@@ -335,7 +396,7 @@ fn search(state: &State, kit: &Kit) -> El {
         ))
         .child(
             primary("Search games")
-                .disabled(state.headless || state.job_active(browser.search_job))
+                .disabled(state.headless || state.job_active(browser.search.pending_job()))
                 .on_press(|s: &mut State| s.search_artwork_games())
                 .build(kit)
                 .key("search-artwork-games"),
@@ -358,7 +419,10 @@ fn search(state: &State, kit: &Kit) -> El {
                     .build(kit),
             );
     }
-    for matched in browser.matches.iter().take(browser.match_limit) {
+    let Request::Received(matches) = &browser.search else {
+        return results;
+    };
+    for matched in matches.iter().take(browser.match_limit) {
         let matched = matched.clone();
         results = results.child(button(&matched.name).on_press(move |s: &mut State| {
             if s.editor.artwork.identifying {
@@ -367,12 +431,12 @@ fn search(state: &State, kit: &Kit) -> El {
                 }
             } else {
                 s.editor.artwork.remote = Some(matched.clone());
-                s.editor.artwork.matches.clear();
+                s.editor.artwork.search = Request::Empty;
                 s.load_artwork_page(1);
             }
         }).build(kit));
     }
-    if browser.matches.len() > browser.match_limit {
+    if matches.len() > browser.match_limit {
         results = results.child(
             button("Load more games")
                 .on_press(|s: &mut State| s.editor.artwork.match_limit += 24)
@@ -384,7 +448,8 @@ fn search(state: &State, kit: &Kit) -> El {
 
 fn pagination(state: &State, kit: &Kit) -> El {
     let browser = &state.editor.artwork;
-    let loading = state.job_active(browser.page_job);
+    let loading = state.job_active(browser.results.pending_job());
+    let has_more = matches!(&browser.results, Request::Received(page) if page.has_more);
     row()
         .w_full()
         .gap(12.0)
@@ -400,7 +465,7 @@ fn pagination(state: &State, kit: &Kit) -> El {
         .child(label(format!("Page {}", browser.page), 12.0, 400.0, kit))
         .child(
             button("Next page")
-                .disabled(!browser.has_more || loading)
+                .disabled(!has_more || loading)
                 .on_press(|s: &mut State| s.load_artwork_page(s.editor.artwork.page + 1))
                 .build(kit),
         )

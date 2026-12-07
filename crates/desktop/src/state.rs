@@ -577,11 +577,8 @@ impl State {
                 job_id,
                 game_id,
                 games,
-            } if self.editor.game_id.as_ref() == Some(&game_id)
-                && self.editor.artwork.search_job == Some(job_id) =>
-            {
-                self.editor.artwork.matches = games;
-                self.editor.artwork.search_job = None;
+            } if self.editor.game_id.as_ref() == Some(&game_id) => {
+                self.editor.artwork.receive_games(job_id, games);
             }
             AppEvent::ArtworkFound {
                 job_id,
@@ -590,14 +587,10 @@ impl State {
                 page,
                 has_more,
                 images,
-            } if self.editor.game_id.as_ref() == Some(&game_id)
-                && self.editor.artwork.page_job == Some(job_id)
-                && self.editor.artwork.kind == kind
-                && self.editor.artwork.page == page =>
-            {
-                self.editor.artwork.candidates = images;
-                self.editor.artwork.has_more = has_more;
-                self.editor.artwork.page_job = None;
+            } if self.editor.game_id.as_ref() == Some(&game_id) => {
+                self.editor
+                    .artwork
+                    .receive_page(job_id, kind, page, images, has_more);
             }
             AppEvent::SteamShortcutUrlRead {
                 job_id,
@@ -1433,7 +1426,7 @@ impl State {
             paths.extend(
                 self.editor
                     .artwork
-                    .candidates
+                    .candidates()
                     .iter()
                     .filter_map(|candidate| candidate.preview_path.clone()),
             );
