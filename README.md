@@ -31,9 +31,9 @@ SteamGridDB artwork is optional; its API key stays in the OS credential store. E
 - **Classic Recents:** selected landscape artwork, direct Play/favourite actions and a rotation at the bottom of the first screen. Optional activity, collection-progress and journal widgets begin below it.
 - **Infinite Wall:** virtual portrait rows with dwell hover, lift/scale, surrounding dimming, Play controls and matched artwork expansion below the top toolbar.
 - **Library:** continuous cover, landscape, pill and compact-table layouts; title/recent/source sorting; source, favourite, completion, collection and hidden-game filters; an independently closable overview.
-- **Activity:** recorded launches, a calendar heatmap, ranked games and date-filtered history. No playtime or save-game integration is inferred.
+- **Activity:** recorded launches, a calendar heatmap, a date picker, ranked launch charts and date-filtered history. No playtime or save-game integration is inferred.
 
-Search opens the native command panel rather than filtering Recents. Use **Cmd/Ctrl+F/P/K**. Escape clears a nonempty query, then closes the panel on the next press. Back/forward navigation restores the library context. **Cmd/Ctrl+B** toggles the sidebar.
+Search opens the native command panel rather than filtering Recents. Use **Cmd/Ctrl+F/P/K**. Escape clears a nonempty query, then closes the panel on the next press. Back/forward navigation restores the library context. **Cmd/Ctrl+B** toggles the sidebar; its separator supports dragging and keyboard resizing. On macOS, **Settings → Spotlight search** optionally exposes visible installed games in Spotlight. Choosing one opens its Library entry.
 
 Right-click a game for launch, favourite, editing, artwork, launch settings, journal, completion, hide/unhide and directory actions. The editor has Details, Artwork and Launch sections. Journal is a separate modal with dated/author-attributed Markdown entries, formatting shortcuts, preview and an independent To-dos tab.
 

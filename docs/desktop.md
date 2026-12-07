@@ -19,18 +19,17 @@ The [November 20 to December 7 comparison](https://github.com/anomalyco/rune/com
 
 **Already in use through the update:** Rune reuses paint for unchanged artwork, retains recent virtual-list measurements across screen switches, trims text/image caches and DX12 allocations, and skips full frames on no-op wakes. macOS gets better Metal frame pacing and can idle once glass materials settle. Clicking blank space in a Kit dialog preserves the focused field; secure fields such as the SteamGridDB key omit their value and length from accessibility output. The lockfile follows [Rune's `blocking` 1.6.2 workaround](https://github.com/anomalyco/rune/blob/7a7976a228564a2ee2b209a90f3119a6f0d42c57/changelog/unreleased/2026-12-05-pin-blocking-1-6-2.md) so idle Linux D-Bus worker threads can exit.
 
-**Recommended follow-ups**, in priority order:
+### Startpoint integration
 
-| Area | Change and payoff |
-| --- | --- |
-| Library and Infinite Wall | In `library.rs` and `wall.rs`, replace hand-grouped `virtual_rows` with `El::virtual_grid` keyed by game ID. Tiles can keep their identity when a resize changes the column count; keyboard reveal and thumbnail prefetch can use the game key and visible range instead of reconstructing a row from pixel offsets. Keep the bounded cross-screen image handles: Rune retains measurements, not decoded pixels. |
-| Window and sidebar | Use `App::on_placement` and `App::window_placement` in `main.rs` to reopen at the last size and position. Rune handles mixed DPI and disconnected displays; Wayland restores size only. Use `Cx::window_size()` for first-frame geometry and Kit `SplitPane` for keyboard- and pointer-resizable panes. Reconcile the UI's 140–260 pt sidebar clamp with the core's persisted 176–400 pt range. |
-| Artwork and effects | In `state.rs`, try `ImageCache::file_scaled` for detail covers and backgrounds, keyed by path and target pixel size. Keep the stored artwork intact. In `effects.rs`, use `Frame::effect_slots()` for slot geometry and opt into Windows partial frames on screens with unchanged effects. Animated materials and backdrop dithering still need full redraws. Measure memory while navigating a large library and GPU time on an ordinary toolbar hover. |
-| Appearance and accessibility | Replace the six hand-built sliders in `settings.rs` with Kit `Slider` and its commit/cancel handling. Use `ColorPicker` for theme colours and `Field::error` for an invalid value at the field. Apply `Kit::with_text_scale` and `Kit::increased_contrast` from OS preferences in `view.rs`; update the fixed text sizes and control heights in `components.rs` so custom labels scale too. |
-| Search and menus | The command panel in `commands.rs` implements highlighting, focus, arrow keys and scrolling itself. Kit's `Combobox` now supports external filtering, lazy custom rows and a footer, so game artwork and the two-step Escape behaviour can stay. For the custom Windows toolbar, Kit `Menubar` offers Alt/F10 and mnemonics; the native Win32 menu bar targets OS-decorated windows. |
-| Journal and Activity | Use `Dialog::footer` to keep editor actions visible at small window heights. A Kit `DatePicker` could jump directly to older launch dates, and a horizontal `BarChart` could expose ranked launch counts to screen readers while keeping the existing action to open each game. |
+See the [before/after performance comparison](benchmarks/rune-desktop-2026-12-07.md) for measurements and reproduction instructions.
 
-One launcher-specific addition is **macOS Spotlight search**: index visible, installed games by `GameId`, refresh the index when games are hidden or removed, and use `App::on_spotlight_open` to reveal the selected game in the Library. This could be an opt-in setting independent of in-app search.
+- **Library and Infinite Wall:** `El::virtual_grid` keys tiles by game identity, keeps those keys across column-count changes, and reports the visible item range for thumbnail prefetch. Keyboard selection reveals the game key directly. Compact mode remains a table.
+- **Window and sidebar:** the app saves the last non-minimized placement on orderly close/quit to `window.json` beside the active library. Rune restores supported geometry and handles disconnected displays; Wayland compositors own window positioning. `Cx::window_size()` supplies first-frame geometry. Drag the sidebar separator or focus it and use the arrow keys to resize within the persisted 176–400 pt range. Double-click resets it to 200 pt.
+- **Artwork and effects:** detail artwork and backgrounds decode at display-dependent pixel sizes in 128-pixel increments. A ready image remains visible until its replacement is decoded. The compositor uses Rune's effect slots and allows partial frames for unchanged effects; preview animation and backdrop passes can still require whole frames.
+- **Appearance:** Customize uses Kit sliders. The theme editor offers a colour picker beside each hexadecimal field and explains invalid values at the field. Kit controls and shared text styles follow system text scaling and increased contrast.
+- **Search and menus:** the game/command search uses Kit's filtered combobox, lazy option rows and keyboard navigation. Escape clears a nonempty search before closing the panel. Windows and Linux expose an in-window application menu with Alt/F10 keyboard navigation.
+- **Journal and Activity:** save actions in Journal and the Details/Launch editors stay in the dialog footer. Activity includes a date field and calendar picker for older dates and horizontal charts for the most-launched games; selecting a ranked game still opens it in Library.
+- **macOS Spotlight:** enable **Settings → Spotlight search** in an interactive library. Only available, visible games are indexed. Opening a result reveals the game without launching it; disabling the setting removes the index domain. Example and headless sessions never index games.
 
 ## Storage and promotion
 
@@ -82,4 +81,4 @@ The `self-update` feature uses dedicated workers for checks, verified downloads 
 
 Local diagnostics retain privacy-filtered session/panic logs and omit credentials, queries, library contents and panic payloads. The icon generator and icon/update/package validation tests are retained independently of the removed frontend.
 
-Remaining platform work includes native window-placement restoration, complete menu integration, theme export/removal, sidebar resizing, and broader Windows/accessibility/IME/suspension acceptance. Promotion does not imply those gaps have been completed.
+Remaining platform work includes theme export/removal and broader Windows/accessibility/IME/suspension acceptance. Promotion does not imply those gaps have been completed.

@@ -30,3 +30,5 @@ Debug builds include the capture tools. A normal release build accepts `--scene`
 Use `--frames`, `--fps`, `--at`, `--trace`, `--video`, `--out`, `--strip` and `--crop` for deterministic rendering and motion inspection. Frame dumps and offscreen throughput are not native monitor FPS measurements. Headless image handling waits for decoding, so asynchronous image wakeups still need interactive acceptance.
 
 `--native` can record actual submissions. Native scripted input has not been validated, so do not interpret a native trace as proof that a scripted click ran. Interactive sessions can enable developer samples with `--developer-tools`; normal release sessions keep them hidden.
+
+For repeatable before/after measurements, use [`scripts/benchmark_desktop.py`](../scripts/benchmark_desktop.py) with two optimized executables. The [December 2026 results](benchmarks/rune-desktop-2026-12-07.md) include the build flags, sample sizes and raw measurements.
