@@ -18,8 +18,7 @@ struct SessionLogger {
 
 pub(crate) struct Session;
 
-pub(crate) fn run() {
-    let state = crate::state::State::new();
+pub(crate) fn run(state: crate::state::State) {
     let events = state.api.subscribe();
     let wait = |id| -> Option<startpoint_sdk::JobStatus> {
         loop {
@@ -39,7 +38,9 @@ pub(crate) fn run() {
         return;
     };
     if job.state == startpoint_sdk::JobState::Completed
-        && std::env::args().any(|argument| argument == "--refresh-metadata")
+        && rune::tooling::extra_args()
+            .iter()
+            .any(|option| option == "--refresh-metadata")
     {
         match state.api.submit(startpoint_sdk::Command::RefreshMetadata) {
             Ok(id) => {

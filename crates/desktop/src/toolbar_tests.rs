@@ -140,6 +140,11 @@ fn empty_toolbar_space_drags_and_double_clicks_without_affecting_controls() {
     let [x, y, w, h] = rect(&rt, "titlebar-drag");
     let (x, y) = (x + w * 0.5, y + h * 0.5);
     rt.pointer_down(x, y);
+    #[cfg(target_os = "linux")]
+    {
+        assert_eq!(rt.take_titlebar_action(), None);
+        rt.pointer_move(x + 8.0, y);
+    }
     assert_eq!(rt.take_titlebar_action(), Some(TitlebarAction::Drag));
     rt.pointer_up(x, y);
     rt.frame(0.1);

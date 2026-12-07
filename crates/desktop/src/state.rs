@@ -189,15 +189,11 @@ pub struct State {
 }
 
 impl State {
-    pub fn new() -> Self {
-        Self::try_new().unwrap_or_else(|error| {
+    pub fn new(headless: bool) -> Self {
+        Self::try_new_session(headless).unwrap_or_else(|error| {
             eprintln!("Startpoint could not start: {error}");
             std::process::exit(1);
         })
-    }
-
-    fn try_new() -> Result<Self, Box<dyn std::error::Error>> {
-        Self::try_new_session(rune::tooling::headless_run().is_some())
     }
 
     #[cfg(test)]

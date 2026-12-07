@@ -1,12 +1,10 @@
 # Rune desktop
 
-Startpoint has one native application: `crates/desktop`, package and executable `startpoint`. Rune, Rune Kit and Rune FX are pinned together to `9553c9a7d7d1e5e038d14e0b313513e95b4fb8bb`. There is no GPUI build target, component dependency, renderer or automation driver.
+Startpoint has one native application: `crates/desktop`, package and executable `startpoint`. Rune, Rune Kit and Rune FX are pinned together to `7a7976a228564a2ee2b209a90f3119a6f0d42c57`. There is no GPUI build target, component dependency, renderer or automation driver.
 
 ## Architecture
 
-Rune publishes rolling Git revisions. When updating the three desktop dependencies, update the workspace's `[patch.crates-io]` entries to the same revision: Rune's text, windowing, GPU and accessibility adapters depend on changes in its vendored crates.
-
-The [changes since the previous pin](https://github.com/anomalyco/rune/compare/781e2b6d87cd5f32d6f4365956fad4baaf24ee50...9553c9a7d7d1e5e038d14e0b313513e95b4fb8bb) include resize-time layout reuse for virtual lists and native heading navigation for VoiceOver and Windows screen readers. Startpoint marks screen and section headings with their levels. Library card titles fade at the edge and show their full text on hover only when clipped.
+Rune publishes rolling Git revisions. When updating the three desktop dependencies, match the workspace's `[patch.crates-io]` entries to [Rune's patch list](https://github.com/anomalyco/rune/blob/7a7976a228564a2ee2b209a90f3119a6f0d42c57/Cargo.toml#L123): its text, windowing, GPU and accessibility adapters depend on changes in its vendored crates. Startpoint disables Rune's default features and explicitly enables `x11` and `wayland-csd-frame` to retain Linux X11 support and Wayland client-side frames.
 
 - `startpoint-sdk` defines snapshots, game metadata, artwork, journal entries, independent tasks, commands and backend jobs.
 - `startpoint-core` owns persistence, provider discovery, launch validation, credentials, catalogue requests, artwork downloads and worker execution.
@@ -14,6 +12,25 @@ The [changes since the previous pin](https://github.com/anomalyco/rune/compare/7
 - `components.rs` adapts Rune Kit buttons, Field groups, Select, dividers, action rows and bounded modal bodies. Standard dialogs share surface construction and aligned header/body insets. Native Menu and Select retain keyboard navigation, focus restoration and dismissal.
 - `state.rs` owns navigation/history, ordering, bounded image retention, overlay state and backend/host event handling. Image completion does not refresh backend snapshots. Pending pixels remain mounted so image decoding can repaint without another input.
 - `effects.rs` composes optional Bayer treatment and developer-preview materials through Rune FX while preserving Rune's clipping/blend metadata. Expensive material experiments are not applied to ordinary application components.
+
+## Rune update: December 7, 2026
+
+The [November 20 to December 7 comparison](https://github.com/anomalyco/rune/compare/9553c9a7d7d1e5e038d14e0b313513e95b4fb8bb...7a7976a228564a2ee2b209a90f3119a6f0d42c57) spans 2,091 commits. Upstream records changes in both the [rolling changelog](https://github.com/anomalyco/rune/blob/7a7976a228564a2ee2b209a90f3119a6f0d42c57/CHANGELOG.md) and [unreleased entries](https://github.com/anomalyco/rune/tree/7a7976a228564a2ee2b209a90f3119a6f0d42c57/changelog/unreleased).
+
+**Already in use through the update:** Rune reuses paint for unchanged artwork, retains recent virtual-list measurements across screen switches, trims text/image caches and DX12 allocations, and skips full frames on no-op wakes. macOS gets better Metal frame pacing and can idle once glass materials settle. Clicking blank space in a Kit dialog preserves the focused field; secure fields such as the SteamGridDB key omit their value and length from accessibility output. The lockfile follows [Rune's `blocking` 1.6.2 workaround](https://github.com/anomalyco/rune/blob/7a7976a228564a2ee2b209a90f3119a6f0d42c57/changelog/unreleased/2026-12-05-pin-blocking-1-6-2.md) so idle Linux D-Bus worker threads can exit.
+
+**Recommended follow-ups**, in priority order:
+
+| Area | Change and payoff |
+| --- | --- |
+| Library and Infinite Wall | In `library.rs` and `wall.rs`, replace hand-grouped `virtual_rows` with `El::virtual_grid` keyed by game ID. Tiles can keep their identity when a resize changes the column count; keyboard reveal and thumbnail prefetch can use the game key and visible range instead of reconstructing a row from pixel offsets. Keep the bounded cross-screen image handles: Rune retains measurements, not decoded pixels. |
+| Window and sidebar | Use `App::on_placement` and `App::window_placement` in `main.rs` to reopen at the last size and position. Rune handles mixed DPI and disconnected displays; Wayland restores size only. Use `Cx::window_size()` for first-frame geometry and Kit `SplitPane` for keyboard- and pointer-resizable panes. Reconcile the UI's 140–260 pt sidebar clamp with the core's persisted 176–400 pt range. |
+| Artwork and effects | In `state.rs`, try `ImageCache::file_scaled` for detail covers and backgrounds, keyed by path and target pixel size. Keep the stored artwork intact. In `effects.rs`, use `Frame::effect_slots()` for slot geometry and opt into Windows partial frames on screens with unchanged effects. Animated materials and backdrop dithering still need full redraws. Measure memory while navigating a large library and GPU time on an ordinary toolbar hover. |
+| Appearance and accessibility | Replace the six hand-built sliders in `settings.rs` with Kit `Slider` and its commit/cancel handling. Use `ColorPicker` for theme colours and `Field::error` for an invalid value at the field. Apply `Kit::with_text_scale` and `Kit::increased_contrast` from OS preferences in `view.rs`; update the fixed text sizes and control heights in `components.rs` so custom labels scale too. |
+| Search and menus | The command panel in `commands.rs` implements highlighting, focus, arrow keys and scrolling itself. Kit's `Combobox` now supports external filtering, lazy custom rows and a footer, so game artwork and the two-step Escape behaviour can stay. For the custom Windows toolbar, Kit `Menubar` offers Alt/F10 and mnemonics; the native Win32 menu bar targets OS-decorated windows. |
+| Journal and Activity | Use `Dialog::footer` to keep editor actions visible at small window heights. A Kit `DatePicker` could jump directly to older launch dates, and a horizontal `BarChart` could expose ranked launch counts to screen readers while keeping the existing action to open each game. |
+
+One launcher-specific addition is **macOS Spotlight search**: index visible, installed games by `GameId`, refresh the index when games are hidden or removed, and use `App::on_spotlight_open` to reveal the selected game in the Library. This could be an opt-in setting independent of in-app search.
 
 ## Storage and promotion
 
@@ -34,6 +51,8 @@ The top bar uses a leading navigation/search/settings island, adjacent screen ta
 Isolated Rune layout/input tests cover 900–1600px widths, 100–200% scales, left/right grouping, caption hit-target alignment, control clicks versus dragging, double-click requests, orderly close and macOS traffic-light reservation. Windows native drag/resize, Snap Layouts, maximize/restore, taskbar and accessibility behavior still require interactive acceptance; headless layout checks do not prove those OS behaviors.
 
 Classic and Infinite Wall are the supported Recents presentations. Retired SDK presentation values remain readable for stored-document compatibility and normalize to Classic; their old implementations are removed.
+
+Screen and section headings report their levels to screen readers. Library card titles fade at the edge and show their full text on hover only when clipped.
 
 Classic keeps its rotation at the bottom of the first viewport and optional widgets below it. The Library is continuously scrollable and virtualized, with one captured ordering shared by each grid's count, keys and contents. Compact mode uses Rune Kit Table. Nearby artwork is prefetched; complete backgrounds remain visible while replacements decode. Recents and Library also prewarm each other's entry and last-visible thumbnail windows (24 games each), retaining their image handles across navigation so returning does not decode visible artwork again. Library prewarming requests only the current grid's artwork kind (with cover fallback), skips Compact, and never pins additional full-resolution assets; old scroll windows are released. Other screens omit the former large blurred ambient artwork layer.
 

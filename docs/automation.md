@@ -14,6 +14,8 @@ target/debug/startpoint --help
 
 Scenes include Library, Activity, Settings, editor sections, Journal, customization, manual addition, commands, notifications, compact Table, Infinite Wall and Component effects. With no scene, the example starts on its normal screen. Headless tools always use a fresh temporary example database, without OS credentials, remote artwork providers, external opening or real game launches.
 
+Debug builds include the capture tools. A normal release build accepts `--scene` for a windowed session; for an optimized headless capture, build with `--features rune/tooling`.
+
 `--script FILE.json` replays timestamped input through the same input handlers as the window. Address nested fields by scoped keys such as `editor-title/value/input`, `journal-text/input`, `task-text/value/input` and `effect-input/value/input`. `type` takes virtual time per character; use `paste` or leave enough time before pressing Save. Select options use scoped `option0`, `option1`, etc. keys beneath their popup.
 
 ```json

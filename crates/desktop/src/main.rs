@@ -32,8 +32,15 @@ use rune::{AppSpec, Key, KeyEvent, Tx};
 use state::{Overlay, Screen, State};
 
 fn main() {
-    let headless = rune::tooling::headless_run().is_some();
-    let example = std::env::args().any(|argument| argument == "--example-library");
+    // Pass the same arguments to Rune explicitly so --scene also works in release builds.
+    let arguments: Vec<_> = std::env::args_os()
+        .skip(1)
+        .map(|argument| argument.to_string_lossy().into_owned())
+        .collect();
+    let headless = rune::tooling::Args::parse_from(arguments.clone()).headless();
+    let options = rune::tooling::extra_args();
+    let example = options.iter().any(|option| option == "--example-library");
+    let diagnostics = options.iter().any(|option| option == "--diagnostics");
     #[cfg(feature = "self-update")]
     velopack::VelopackApp::build()
         .set_auto_apply_on_startup(
@@ -41,9 +48,8 @@ fn main() {
                 && !branding::IS_DEV
                 && !headless
                 && !example
-                && !std::env::args().any(|argument| {
-                    matches!(argument.as_str(), "--developer-tools" | "--diagnostics")
-                }),
+                && !diagnostics
+                && !options.iter().any(|option| option == "--developer-tools"),
         )
         .run();
     let _diagnostics = if headless {
@@ -51,15 +57,15 @@ fn main() {
     } else {
         diagnostics::initialize()
     };
-    if std::env::args().any(|argument| argument == "--diagnostics") {
-        diagnostics::run();
+    if diagnostics {
+        diagnostics::run(State::new(headless));
         return;
     }
     if !headless {
         branding::configure_native_identity();
         let _ = rune::set_app_icon(branding::ICON_PNG.to_vec());
+        rune::prewarm_gpu();
     }
-    rune::prewarm_gpu();
     rune::tooling::set_app_id(branding::APP_ID);
     let app = rune::App::new(AppSpec {
         setup: Some(State::setup),
@@ -120,10 +126,11 @@ fn main() {
         ..AppSpec::new(
             branding::window_title(example),
             (1280.0, 840.0),
-            State::new,
+            || State::new(rune::tooling::is_headless()),
             view::view,
         )
     })
+    .args(arguments)
     .window_options(rune::WindowOptions {
         transparent: true,
         ..Default::default()
