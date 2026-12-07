@@ -4,8 +4,8 @@ use crate::{
     icons,
     state::{LibraryFilter, Overlay, Screen, State},
 };
-use rune::{El, Key, ScrollSpec, Tx, col, el, row};
-use rune_kit::{Kit, Menu, MenuItem, TextInput};
+use rune::{El, Key, KeyEvent, Tx, col, el, row};
+use rune_kit::{Combobox, ComboboxOption, Kit, Menu, MenuItem};
 use startpoint_sdk::*;
 
 #[derive(Clone, Copy)]
@@ -56,7 +56,7 @@ fn actions(state: &State) -> Vec<(&'static str, Action)> {
             ("Toggle favourite", Action::Favourite),
         ]);
     }
-    let query = state.command_query.text.trim().to_lowercase();
+    let query = state.command_search.search().text.trim().to_lowercase();
     actions.retain(|(label, _)| query.is_empty() || label.to_lowercase().contains(&query));
     actions
 }
@@ -106,7 +106,7 @@ enum CommandEntry {
 }
 
 fn entries(state: &State) -> Vec<CommandEntry> {
-    let query = state.command_query.text.trim().to_lowercase();
+    let query = state.command_search.search().text.trim().to_lowercase();
     let mut results: Vec<_> = state
         .snapshot
         .games
@@ -141,235 +141,106 @@ fn choose(state: &mut State, entry: CommandEntry, tx: &mut Tx) {
     }
 }
 
-pub fn palette(state: &State, kit: &Kit) -> El {
-    let items = entries(state);
-    let selected = state.command_index.min(items.len().saturating_sub(1));
-    let mut results = col()
-        .w_full()
-        .gap(2.0)
-        .padding(8.0)
-        .role("listbox")
-        .label("Games and commands");
-    let mut last_group = "";
-    for (index, entry) in items.iter().enumerate() {
-        let (title, detail, icon, group) = match entry {
-            CommandEntry::Game(id) => {
-                let Some(game) = state.game(id) else {
-                    continue;
-                };
-                (game.title(), "Open in Library", &icons::GRID, "GAMES")
-            }
-            CommandEntry::Action(title, action) => (
-                *title,
-                "Application command",
-                match action {
-                    Action::Play => &icons::PLAY,
-                    Action::Add => &icons::ADD,
-                    Action::Refresh | Action::Metadata => &icons::REFRESH,
-                    Action::Settings | Action::Details | Action::Launch => &icons::SETTINGS,
-                    Action::Customize => &icons::CUSTOMIZE,
-                    _ => &icons::LIST,
-                },
-                "COMMANDS",
-            ),
-        };
-        if group != last_group {
-            results = results.child(eyebrow(group, kit).px(12.0).pt(10.0).pb(6.0));
-            last_group = group;
-        }
-        let entry = entry.clone();
-        let active = index == selected;
-        let visual = if let CommandEntry::Game(id) = &entry
-            && let Some(game) = state.game(id)
-            && game.artwork.contains_key(&ArtworkKind::Cover)
-        {
-            crate::library::artwork(state, game, ArtworkKind::Cover, false, kit)
-                .size(30.0, 40.0)
-                .clip_rounded(4.0)
+pub fn capture_escape(state: &mut State, event: &KeyEvent, tx: &mut Tx) -> bool {
+    if state.overlay != Overlay::Commands
+        || event.key != Key::Escape
+        || state.command_search.search().preedit().is_some()
+    {
+        return false;
+    }
+    if !tx.key_repeat() {
+        if state.command_search.search().text.is_empty() {
+            state.close_overlay();
+            tx.focus("search", true);
         } else {
-            el().size(30.0, 30.0)
-                .radius(7.0)
-                .fill(kit.c.text_base.alpha(0.05))
-                .center()
-                .child(rune::icon(icon, 16.0).color(kit.c.icon_muted))
-        };
-        results = results.child(
-            row()
-                .key(format!("command-result-{index}"))
-                .w_full()
-                .h(52.0)
-                .px(12.0)
-                .gap(12.0)
-                .center_y()
-                .radius(8.0)
-                .role("option")
-                .label(title)
-                .focusable(true)
-                .focus_selected(active)
-                .fill(if active {
-                    kit.c.text_accent.alpha(0.12)
-                } else {
-                    rune::Color::TRANSPARENT
-                })
-                .hover(kit.c.hover)
-                .cursor(rune::Cursor::Pointer)
-                .child(visual)
-                .child(
-                    col()
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .gap(3.0)
-                        .child(label(title, 13.0, 500.0, kit).truncate())
-                        .child(label(detail, 10.0, 400.0, kit).color(kit.c.text_muted)),
-                )
-                .child(
-                    label(if active { "↵" } else { "" }, 15.0, 400.0, kit).color(kit.c.text_muted),
-                )
-                .on_hover(move |s: &mut State| s.command_index = index)
-                .on_press_tx(move |s: &mut State, tx| choose(s, entry.clone(), tx)),
-        );
+            state.command_search.search_mut().clear();
+            state.command_search.step(rune_kit::ComboboxEvent::Edited);
+            state.update_images();
+        }
     }
-    if items.is_empty() {
-        results = results.child(
-            col()
-                .padding(24.0)
-                .gap(8.0)
-                .child(label("No results", 16.0, 550.0, kit))
-                .child(hint(
-                    "Try a game title, a destination, or an action such as Add or Refresh.",
-                    kit,
-                )),
-        );
-    }
-    col()
-        .w_full()
-        .gap(0.0)
-        .child(
-            row()
-                .w_full()
-                .px(16.0)
-                .gap(10.0)
-                .center_y()
-                .child(
-                    TextInput::new(&state.command_query)
-                        .plain()
-                        .width(None)
-                        .height(58.0)
-                        .leading_icon(kit.glyph.search)
-                        .label("Search games and commands")
-                        .placeholder("Search games or run a command…")
-                        .on_edit(|s: &mut State| &mut s.command_query)
-                        .on_change(|s: &mut State, _| {
-                            s.command_index = 0;
-                            s.update_images();
-                        })
-                        .on_key(|s: &mut State, event, tx| {
-                            if event.key == Key::Escape {
-                                tx.instant();
-                                if s.command_query.text.is_empty() {
-                                    s.close_overlay();
-                                    tx.blur();
-                                } else {
-                                    s.command_query = rune::TextEdit::new("");
-                                    s.command_query.focused = true;
-                                    s.command_index = 0;
-                                }
-                                return true;
-                            }
-                            if matches!(event.key, Key::Down | Key::Up) {
-                                tx.instant();
-                                let count = entries(s).len();
-                                s.command_index = if event.key == Key::Down {
-                                    (s.command_index + 1).min(count.saturating_sub(1))
-                                } else {
-                                    s.command_index.saturating_sub(1)
-                                };
-                                tx.scroll_into_view(format!("command-result-{}", s.command_index));
-                                return true;
-                            }
-                            false
-                        })
-                        .on_submit(|s: &mut State, tx| {
-                            if let Some(entry) = entries(s).get(s.command_index).cloned() {
-                                choose(s, entry, tx);
-                            }
-                        })
-                        .build(kit)
-                        .key("command-query")
-                        .grow(1.0)
-                        .min_w(0.0),
-                )
-                .child(
-                    toolbar_icon(kit.glyph.close, "Close command panel", kit)
-                        .on_press(|s: &mut State| s.close_overlay())
-                        .key("command-close"),
-                ),
-        )
-        .child(el().w_full().h(1.0).fill(kit.c.border_base.alpha(0.6)))
-        .child(
-            col()
-                .key("command-results")
-                .w_full()
-                .max_h(360.0)
-                .min_h(0.0)
-                .scroll(ScrollSpec {
-                    stick_bottom: false,
-                })
-                .child(results),
-        )
-        .child(
-            row()
-                .w_full()
-                .px(20.0)
-                .h(38.0)
-                .center_y()
-                .gap(16.0)
-                .child(label("↑ ↓  Navigate", 10.0, 450.0, kit).color(kit.c.text_muted))
-                .child(label("↵  Open", 10.0, 450.0, kit).color(kit.c.text_muted))
-                .child(el().grow(1.0))
-                .child(label("Esc  Close", 10.0, 450.0, kit).color(kit.c.text_muted)),
-        )
+    true
 }
 
 pub fn overlay(state: &State, kit: &Kit, size: [f32; 2], layers: &mut Vec<El>) {
-    let mut panel = col()
-        .key("command-panel")
-        .role("dialog")
-        .label("Search and commands")
-        .w_full()
-        .max_w(640.0)
-        .radius(14.0)
-        .clip_rounded(14.0)
-        .fill(kit.c.layer_01)
-        .border(0.5, kit.c.border_base)
-        .shadow(20.0, 60.0, rune::Color::BLACK.alpha(0.3))
-        .child(palette(state, kit))
-        .modal(true, |s: &mut State| s.close_overlay())
-        .modal_click_outside(true)
-        .focus_return("sidebar-toggle")
-        .motion(rune::Spring::new(0.24, 0.0));
-    if state.command_pointer {
-        panel = panel.matched("command-surface");
-    } else {
-        panel = panel.transition(rune::Transition::none());
+    let mut options = Vec::new();
+    let mut commands = std::collections::BTreeMap::new();
+    let mut artwork = std::collections::BTreeMap::new();
+    for entry in entries(state) {
+        let option = match &entry {
+            CommandEntry::Game(id) => {
+                let Some(game) = state.game(id) else { continue };
+                let key = format!("game-{}", id.0);
+                if let Some(image) = game
+                    .artwork
+                    .get(&ArtworkKind::Cover)
+                    .and_then(|asset| state.images.get(&asset.thumbnail_path))
+                {
+                    artwork.insert(key.clone(), image.clone());
+                }
+                ComboboxOption::new(key, game.title()).detail("Open in Library")
+            }
+            CommandEntry::Action(title, _) => {
+                ComboboxOption::new(format!("action-{title}"), *title).detail("Application command")
+            }
+        };
+        commands.insert(option.id.clone(), entry);
+        options.push(option);
     }
+    let width = 640.0_f32.min(size[0] - 48.0);
+    let mut popup = Vec::new();
+    let mut anchor = el().size(width, 1.0);
+    if state.command_pointer {
+        anchor = anchor.matched("command-surface");
+    }
+    let trigger = Combobox::new(
+        "command-panel",
+        &state.command_search,
+        &options,
+        |s: &mut State| &mut s.command_search,
+    )
+    .label("Games and commands")
+    .search_label("Search games and commands")
+    .search_placeholder("Search games or run a command…")
+    .external_filter(true)
+    .show_check(false)
+    .trigger(anchor)
+    .placement(rune_kit::Placement::BottomStart)
+    .menu_width(width)
+    .max_height((size[1] - 240.0).clamp(120.0, 360.0))
+    .empty_message("No matching games or commands")
+    .option_leading(move |option| {
+        artwork.get(&option.id).map(|image| {
+            el().pixels_fit(image.pixels(), rune::SurfaceFit::Fill)
+                .size(24.0, 32.0)
+                .radius(3.0)
+        })
+    })
+    .footer(
+        row()
+            .w_full()
+            .justify_between()
+            .center_y()
+            .padding(8.0)
+            .child(hint("↑ ↓ Navigate · Enter to open", kit))
+            .child(button("Close").on_press(|s| s.close_overlay()).build(kit)),
+    )
+    .on_search_change(|s, _, _| s.update_images())
+    .on_choose(move |s, id, tx| {
+        if let Some(entry) = commands.get(id) {
+            choose(s, entry.clone(), tx);
+        }
+    })
+    .build(kit, &mut popup);
     layers.push(
         el().key("command-scrim")
             .absolute(0.0, 0.0)
             .w_full()
             .h_full()
             .fill(kit.c.scrim)
-            .a11y_hidden(),
+            .on_press(|s: &mut State| s.close_overlay()),
     );
-    layers.push(
-        el().key("command-layer")
-            .absolute(0.0, 0.0)
-            .w_full()
-            .h_full()
-            .padding(24.0)
-            .center()
-            .child(panel.max_h(size[1] - 80.0)),
-    );
+    layers.push(trigger.absolute((size[0] - width) * 0.5, (size[1] - 440.0).max(64.0) * 0.5));
+    layers.append(&mut popup);
 }
 
 pub fn notifications(state: &State, kit: &Kit) -> El {

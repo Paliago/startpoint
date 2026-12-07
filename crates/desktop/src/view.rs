@@ -26,7 +26,7 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
     let wall = state.screen == Screen::Recents
         && state.appearance.recents_layout == startpoint_sdk::RecentsLayout::InfiniteWall;
     let mut layers = Vec::new();
-    let header = toolbar::view(state, cx, &kit, size[0]);
+    let header = toolbar::view(state, cx, &kit, size[0], &mut layers);
     let immersive = crate::library::immersive_recents(state);
     let mut content_kit = kit.clone();
     let artwork_recents = state.screen == Screen::Recents
@@ -311,11 +311,7 @@ fn overlays(state: &State, kit: &Kit, size: [f32; 2], layers: &mut Vec<El>) {
             crate::settings::theme_editor(state, kit),
             640.0,
         ),
-        Overlay::Commands => (
-            "Search games and actions".into(),
-            crate::commands::palette(state, kit),
-            700.0,
-        ),
+        Overlay::Commands => return,
         Overlay::Notifications => (
             "Activity & Notifications".into(),
             crate::commands::notifications(state, kit),

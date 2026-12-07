@@ -32,7 +32,7 @@ pub fn surface(state: &State, kit: &Kit) -> El {
     surface
 }
 
-pub fn view(state: &State, cx: &mut Cx<State>, kit: &Kit, width: f32) -> El {
+pub fn view(state: &State, cx: &mut Cx<State>, kit: &Kit, width: f32, layers: &mut Vec<El>) -> El {
     let reserve = (cx.titlebar_inset() - 10.0).max(0.0);
     let mut controls = surface(state, kit)
         .key("window-toolbar")
@@ -41,6 +41,31 @@ pub fn view(state: &State, cx: &mut Cx<State>, kit: &Kit, width: f32) -> El {
         .window_drag();
     if reserve > 0.0 {
         controls = controls.child(el().key("native-window-controls").w(reserve).h(28.0));
+    }
+    if cfg!(any(target_os = "windows", target_os = "linux")) {
+        let mut menu = rune_kit::Menu::new("application-menu");
+        for (name, screen, mnemonic) in [
+            ("Recents", Screen::Recents, 'r'),
+            ("Library", Screen::Library, 'l'),
+            ("Activity", Screen::Activity, 'a'),
+            ("Settings", Screen::Settings, 's'),
+        ] {
+            menu = menu.item(
+                rune_kit::MenuItem::new(name)
+                    .access_key(mnemonic)
+                    .on_select(move |s: &mut State| {
+                        s.open_select = None;
+                        s.navigate(screen);
+                    }),
+            );
+        }
+        let bar = rune_kit::Menubar::new("application-menubar")
+            .label("Application menu")
+            .menu(rune_kit::MenubarMenu::new("Menu", menu).access_key('m'))
+            .open(state.open_select.as_deref())
+            .on_open_change(|s: &mut State, key| s.open_select = key.map(str::to_owned))
+            .build(kit, layers);
+        controls = controls.child(bar);
     }
     controls = controls
         .child(

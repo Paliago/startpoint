@@ -132,6 +132,7 @@ fn main() {
         )
     })
     .args(arguments)
+    .on_key_capture(commands::capture_escape)
     .window_options(rune::WindowOptions {
         transparent: true,
         ..Default::default()

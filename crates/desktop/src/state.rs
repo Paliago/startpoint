@@ -120,7 +120,7 @@ pub struct State {
     pub overlay: Overlay,
     pub selected: Option<GameId>,
     pub search: TextEdit,
-    pub command_query: TextEdit,
+    pub command_search: rune_kit::ComboboxState,
     pub filter: LibraryFilter,
     pub source: Option<String>,
     pub collection: Option<String>,
@@ -145,7 +145,6 @@ pub struct State {
     pub library_start: Arc<AtomicUsize>,
     pub window_placement: Option<rune::WindowPlacement>,
     pub dismissed_notifications: Vec<JobId>,
-    pub command_index: usize,
     pub command_pointer: bool,
     pub presented_background: Option<PathBuf>,
     pub previous_background: Option<PathBuf>,
@@ -251,7 +250,7 @@ impl State {
             overlay: Overlay::None,
             selected: None,
             search: TextEdit::new(""),
-            command_query: TextEdit::new(""),
+            command_search: Default::default(),
             filter: LibraryFilter::All,
             source: None,
             collection: None,
@@ -280,7 +279,6 @@ impl State {
             library_start: Arc::new(AtomicUsize::new(0)),
             window_placement: None,
             dismissed_notifications: Vec::new(),
-            command_index: 0,
             command_pointer: false,
             presented_background: None,
             previous_background: None,
@@ -461,6 +459,10 @@ impl State {
                 HostEvent::ThemeImported(Ok(document)) => state.store_theme(document, None),
                 HostEvent::ThemeImported(Err(error)) => state.error = Some(error),
             }
+        }
+        if state.overlay == Overlay::Commands && !state.command_search.is_open() {
+            state.close_overlay();
+            dirty = true;
         }
         if state.search.text != state.previous_query {
             state.previous_query = state.search.text.clone();
@@ -993,9 +995,10 @@ impl State {
 
     pub fn open_commands(&mut self, query: String, pointer: bool) {
         self.search = TextEdit::new("");
-        self.command_query = TextEdit::new(query);
-        self.command_query.focused = true;
-        self.command_index = 0;
+        self.command_search.close();
+        self.command_search
+            .step(rune_kit::ComboboxEvent::Toggle { current: None });
+        self.command_search.search_mut().insert(&query);
         self.command_pointer = pointer;
         self.show_overlay(Overlay::Commands);
         self.update_images();
@@ -1003,7 +1006,7 @@ impl State {
 
     pub fn close_overlay(&mut self) {
         self.search.focused = false;
-        self.command_query.focused = false;
+        self.command_search.close();
         self.overlay = Overlay::None;
         self.open_select = None;
         self.error = None;
@@ -1370,7 +1373,7 @@ impl State {
         paths.extend(self.presented_background.iter().cloned());
         paths.extend(self.previous_background.iter().cloned());
         if self.overlay == Overlay::Commands {
-            let query = self.command_query.text.trim().to_lowercase();
+            let query = self.command_search.search().text.trim().to_lowercase();
             paths.extend(
                 self.snapshot
                     .games

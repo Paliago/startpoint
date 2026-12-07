@@ -9,12 +9,14 @@ fn view(state: &State, cx: &mut Cx<State>) -> El {
         .layout_size("toolbar-test-root")
         .unwrap_or([1280.0, 200.0])[0];
     el().key("toolbar-test-root").w_full().h_full().child(
-        super::view(state, cx, &state.kit(cx.system_dark()), width).pin(
-            Some(SIDE),
-            Some(TOP),
-            Some(SIDE),
-            None,
-        ),
+        super::view(
+            state,
+            cx,
+            &state.kit(cx.system_dark()),
+            width,
+            &mut Vec::new(),
+        )
+        .pin(Some(SIDE), Some(TOP), Some(SIDE), None),
     )
 }
 
