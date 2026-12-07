@@ -104,6 +104,30 @@ impl Default for ArtworkBrowser {
     }
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_requested_artwork_page_can_enable_next_page() {
+        let mut browser = ArtworkBrowser {
+            results: Request::submitted(Some(2)),
+            ..ArtworkBrowser::default()
+        };
+        for (job, kind, page) in [
+            (1, ArtworkKind::Cover, 1),
+            (2, ArtworkKind::Logo, 1),
+            (2, ArtworkKind::Cover, 2),
+        ] {
+            browser.receive_page(job, kind, page, Vec::new(), true);
+            assert_eq!(browser.results.pending_job(), Some(2));
+        }
+        browser.receive_page(2, ArtworkKind::Cover, 1, Vec::new(), true);
+        browser.receive_page(2, ArtworkKind::Cover, 1, Vec::new(), false);
+        assert!(matches!(browser.results, Request::Received(page) if page.has_more));
+    }
+}
+
 impl State {
     pub fn search_artwork_games(&mut self) {
         let Some(game_id) = self.editor.game_id.clone() else {
