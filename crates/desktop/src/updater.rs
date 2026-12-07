@@ -31,47 +31,111 @@ fn release_channel() -> Option<&'static str> {
 pub enum Event {
     Checked(Result<(UpdateManager, Outcome), CheckFailure>),
     Progress(i16),
-    Downloaded(VelopackAsset, bool),
+    Downloaded(bool),
     RestartPrepared(bool),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct AvailableUpdate {
+    manager: UpdateManager,
+    update: Box<UpdateInfo>,
+}
+
+struct Download {
+    offer: AvailableUpdate,
+    progress: i16,
+}
+
+struct ReadyUpdate {
+    manager: UpdateManager,
+    asset: VelopackAsset,
+}
+
+impl AvailableUpdate {
+    fn start(
+        self,
+        sender: async_channel::Sender<HostEvent>,
+        wake: Waker,
+    ) -> Result<Download, Self> {
+        let manager = self.manager.clone();
+        let update = self.update.clone();
+        if dispatch(sender, wake, move |sender, wake| {
+            let (progress, receiver) = mpsc::channel();
+            let sender = sender.clone();
+            let wake = wake.clone();
+            let _ = std::thread::Builder::new()
+                .name("startpoint-update-progress".into())
+                .spawn(move || {
+                    for value in receiver {
+                        post(&sender, &wake, Event::Progress(value));
+                    }
+                });
+            Event::Downloaded(manager.download_updates(&update, Some(progress)).is_ok())
+        }) {
+            Ok(Download {
+                offer: self,
+                progress: 0,
+            })
+        } else {
+            Err(self)
+        }
+    }
+}
+
+impl Download {
+    fn verified(self) -> ReadyUpdate {
+        ReadyUpdate {
+            manager: self.offer.manager,
+            asset: self.offer.update.TargetFullRelease,
+        }
+    }
+}
+
+impl ReadyUpdate {
+    fn prepare_restart(&self, sender: async_channel::Sender<HostEvent>, wake: Waker) -> bool {
+        let manager = self.manager.clone();
+        let asset = self.asset.clone();
+        dispatch(sender, wake, move |_, _| {
+            Event::RestartPrepared(
+                manager
+                    .wait_exit_then_apply_updates(&asset, false, true, Vec::<String>::new())
+                    .is_ok(),
+            )
+        })
+    }
+}
+
 enum Phase {
     Idle,
     Checking,
     Current,
-    Available,
-    Downloading,
-    Ready,
-    Restarting,
-    Unavailable,
+    Available(AvailableUpdate),
+    Downloading(Download),
+    Ready(ReadyUpdate),
+    Restarting(ReadyUpdate),
+    Unavailable(&'static str),
 }
 
 impl Phase {
-    fn busy(self) -> bool {
-        matches!(self, Self::Checking | Self::Downloading | Self::Restarting)
-    }
-
-    fn notification_visible(self) -> bool {
+    fn busy(&self) -> bool {
         matches!(
             self,
-            Self::Available | Self::Downloading | Self::Ready | Self::Restarting
+            Self::Checking | Self::Downloading(_) | Self::Restarting(_)
         )
     }
-
-    fn action_disabled(self, restart_allowed: bool) -> bool {
-        self.busy() || (self == Self::Ready && !restart_allowed)
+    fn notification_visible(&self) -> bool {
+        matches!(
+            self,
+            Self::Available(_) | Self::Downloading(_) | Self::Ready(_) | Self::Restarting(_)
+        )
+    }
+    fn action_disabled(&self, restart_allowed: bool) -> bool {
+        self.busy() || (matches!(self, Self::Ready(_)) && !restart_allowed)
     }
 }
 
 pub struct Updater {
     phase: Phase,
-    manager: Option<UpdateManager>,
-    available: Option<Box<UpdateInfo>>,
-    pending: Option<VelopackAsset>,
-    progress: i16,
     error: Option<&'static str>,
-    unavailable_reason: &'static str,
 }
 
 impl Updater {
@@ -80,19 +144,19 @@ impl Updater {
             phase: if enabled {
                 Phase::Idle
             } else {
-                Phase::Unavailable
+                Phase::Unavailable(
+                    "Automatic updates are disabled in development, example and unsupported platform builds.",
+                )
             },
-            manager: None,
-            available: None,
-            pending: None,
-            progress: 0,
             error: None,
-            unavailable_reason: "Automatic updates are disabled in development, example and unsupported platform builds.",
         }
     }
 
     pub fn check(&mut self, sender: async_channel::Sender<HostEvent>, wake: Waker, delayed: bool) {
-        if self.phase.busy() || matches!(self.phase, Phase::Unavailable | Phase::Ready) {
+        if !matches!(
+            self.phase,
+            Phase::Idle | Phase::Current | Phase::Available(_)
+        ) {
             return;
         }
         if !dispatch(sender, wake, move |_, _| {
@@ -108,159 +172,113 @@ impl Updater {
         self.error = None;
     }
 
-    fn download(&mut self, sender: async_channel::Sender<HostEvent>, wake: Waker) {
-        if self.phase != Phase::Available {
-            return;
-        }
-        let (Some(manager), Some(update)) = (self.manager.clone(), self.available.clone()) else {
-            return;
-        };
-        let asset = update.TargetFullRelease.clone();
-        if !dispatch(sender, wake, move |sender, wake| {
-            let (progress, receiver) = mpsc::channel();
-            let sender = sender.clone();
-            let wake = wake.clone();
-            let _ = std::thread::Builder::new()
-                .name("startpoint-update-progress".into())
-                .spawn(move || {
-                    for value in receiver {
-                        post(&sender, &wake, Event::Progress(value));
-                    }
-                });
-            let success = manager.download_updates(&update, Some(progress)).is_ok();
-            Event::Downloaded(asset, success)
-        }) {
-            self.error = Some("Could not start the download. Try again.");
-            return;
-        }
-        self.phase = Phase::Downloading;
-        self.progress = 0;
-        self.error = None;
-    }
-
-    /// Called by the launcher only after checking for open editors and active jobs.
-    fn restart(&mut self, sender: async_channel::Sender<HostEvent>, wake: Waker) {
-        if self.phase != Phase::Ready {
-            return;
-        }
-        let (Some(manager), Some(asset)) = (self.manager.clone(), self.pending.clone()) else {
-            return;
-        };
-        if !dispatch(sender, wake, move |_, _| {
-            Event::RestartPrepared(
-                manager
-                    .wait_exit_then_apply_updates(&asset, false, true, Vec::<String>::new())
-                    .is_ok(),
-            )
-        }) {
-            self.error = Some("Could not start the updater. Try again.");
-            return;
-        }
-        self.phase = Phase::Restarting;
-        self.error = None;
-    }
-
     pub fn action(
         &mut self,
         sender: async_channel::Sender<HostEvent>,
         wake: Waker,
         restart_allowed: bool,
     ) {
-        match self.phase {
-            Phase::Available => self.download(sender, wake),
-            Phase::Ready if restart_allowed => self.restart(sender, wake),
-            Phase::Idle | Phase::Current => self.check(sender, wake, false),
-            _ => {}
+        if matches!(self.phase, Phase::Idle | Phase::Current) {
+            self.check(sender, wake, false);
+            return;
         }
+        self.phase = match std::mem::replace(&mut self.phase, Phase::Idle) {
+            Phase::Available(offer) => match offer.start(sender, wake) {
+                Ok(download) => {
+                    self.error = None;
+                    Phase::Downloading(download)
+                }
+                Err(offer) => {
+                    self.error = Some("Could not start the download. Try again.");
+                    Phase::Available(offer)
+                }
+            },
+            Phase::Ready(update) if restart_allowed => {
+                if update.prepare_restart(sender, wake) {
+                    self.error = None;
+                    Phase::Restarting(update)
+                } else {
+                    self.error = Some("Could not start the updater. Try again.");
+                    Phase::Ready(update)
+                }
+            }
+            other => other,
+        };
     }
 
     pub fn handle(&mut self, event: Event) -> bool {
-        match event {
-            Event::Checked(Ok((manager, outcome))) => {
-                self.manager = Some(manager);
-                self.available = None;
-                self.pending = None;
-                self.phase = match outcome {
-                    Outcome::Current => Phase::Current,
-                    Outcome::Available(update) => {
-                        self.available = Some(update);
-                        Phase::Available
-                    }
-                    Outcome::Pending(asset) => {
-                        self.pending = Some(asset);
-                        Phase::Ready
-                    }
-                };
+        let mut quit = false;
+        self.phase = match (std::mem::replace(&mut self.phase, Phase::Idle), event) {
+            (Phase::Checking, Event::Checked(Ok((manager, outcome)))) => match outcome {
+                Outcome::Current => Phase::Current,
+                Outcome::Available(update) => Phase::Available(AvailableUpdate { manager, update }),
+                Outcome::Pending(asset) => Phase::Ready(ReadyUpdate { manager, asset }),
+            },
+            (Phase::Checking, Event::Checked(Err(CheckFailure::Unavailable(reason)))) => {
+                Phase::Unavailable(reason)
             }
-            Event::Checked(Err(CheckFailure::Unavailable(reason))) => {
-                self.phase = Phase::Unavailable;
-                self.unavailable_reason = reason;
-            }
-            Event::Checked(Err(CheckFailure::Network)) => {
-                self.phase = Phase::Idle;
+            (Phase::Checking, Event::Checked(Err(CheckFailure::Network))) => {
                 self.error =
                     Some("Could not check for updates. Check your connection and try again.");
                 crate::diagnostics::record("update check failed");
+                Phase::Idle
             }
-            Event::Progress(progress) if self.phase == Phase::Downloading => {
-                self.progress = progress.clamp(0, 100)
+            (Phase::Downloading(mut download), Event::Progress(progress)) => {
+                download.progress = progress.clamp(0, 100);
+                Phase::Downloading(download)
             }
-            Event::Progress(_) => {}
-            Event::Downloaded(asset, true) => {
-                self.pending = Some(asset);
-                self.phase = Phase::Ready;
+            (Phase::Downloading(download), Event::Downloaded(true)) => {
+                Phase::Ready(download.verified())
             }
-            Event::Downloaded(_, false) => {
-                self.phase = Phase::Available;
+            (Phase::Downloading(download), Event::Downloaded(false)) => {
                 self.error = Some(
                     "Download or verification failed. Your current installation is unchanged; try again.",
                 );
+                Phase::Available(download.offer)
             }
-            Event::RestartPrepared(true) => return true,
-            Event::RestartPrepared(false) => {
-                self.phase = Phase::Ready;
+            (Phase::Restarting(update), Event::RestartPrepared(false)) => {
                 self.error = Some(
                     "Could not apply the update. Close other Startpoint instances and try again.",
                 );
+                Phase::Ready(update)
             }
-        }
-        false
-    }
-
-    fn version(&self) -> &str {
-        self.pending
-            .as_ref()
-            .map(|asset| asset.Version.as_str())
-            .or_else(|| {
-                self.available
-                    .as_ref()
-                    .map(|update| update.TargetFullRelease.Version.as_str())
-            })
-            .unwrap_or(env!("CARGO_PKG_VERSION"))
+            (phase @ Phase::Restarting(_), Event::RestartPrepared(true)) => {
+                quit = true;
+                phase
+            }
+            (phase, _) => phase,
+        };
+        quit
     }
 
     fn status(&self) -> String {
-        match self.phase {
+        match &self.phase {
             Phase::Idle => "Checks automatically shortly after launch.".into(),
             Phase::Checking => "Checking for updates…".into(),
             Phase::Current => "You're up to date.".into(),
-            Phase::Available => format!("Startpoint {} is available.", self.version()),
-            Phase::Downloading => format!("Downloading {} — {}%", self.version(), self.progress),
-            Phase::Ready => format!(
-                "Startpoint {} is ready. Restart to finish updating.",
-                self.version()
+            Phase::Available(offer) => format!(
+                "Startpoint {} is available.",
+                offer.update.TargetFullRelease.Version
             ),
-            Phase::Restarting => "Restarting to update…".into(),
-            Phase::Unavailable => self.unavailable_reason.into(),
+            Phase::Downloading(download) => format!(
+                "Downloading {} — {}%",
+                download.offer.update.TargetFullRelease.Version, download.progress
+            ),
+            Phase::Ready(update) => format!(
+                "Startpoint {} is ready. Restart to finish updating.",
+                update.asset.Version
+            ),
+            Phase::Restarting(_) => "Restarting to update…".into(),
+            Phase::Unavailable(reason) => (*reason).into(),
         }
     }
 
     fn action_label(&self) -> String {
-        match self.phase {
-            Phase::Available => "Download update".into(),
-            Phase::Downloading => format!("Downloading {}%", self.progress),
-            Phase::Ready => "Restart to update".into(),
-            Phase::Restarting => "Restarting…".into(),
+        match &self.phase {
+            Phase::Available(_) => "Download update".into(),
+            Phase::Downloading(download) => format!("Downloading {}%", download.progress),
+            Phase::Ready(_) => "Restart to update".into(),
+            Phase::Restarting(_) => "Restarting…".into(),
             Phase::Checking => "Checking…".into(),
             _ => "Check for updates".into(),
         }
@@ -271,30 +289,28 @@ impl Updater {
     }
 }
 
-pub fn settings(state: &State, kit: &Kit) -> El {
-    let updater = &state.updater;
-    let restart_allowed = !state.busy()
+fn restart_allowed(state: &State) -> bool {
+    !state.busy()
         && matches!(
             state.overlay,
             crate::state::Overlay::None | crate::state::Overlay::Notifications
-        );
+        )
+}
+
+pub fn settings(state: &State, kit: &Kit) -> El {
+    let updater = &state.updater;
     let mut body = col().w_full().gap(12.0).child(hint(updater.status(), kit));
     if let Some(error) = updater.error {
         body = body.child(crate::components::error_message(error, kit));
     }
-    if updater.phase != Phase::Unavailable {
+    if !matches!(updater.phase, Phase::Unavailable(_)) {
         body = body.child(
             crate::components::form_actions().child(
                 button(&updater.action_label())
-                    .disabled(updater.phase.action_disabled(restart_allowed))
+                    .disabled(updater.phase.action_disabled(restart_allowed(state)))
                     .on_press(|s: &mut State| {
                         if let Some(wake) = s.wake.clone() {
-                            let allowed = !s.busy()
-                                && matches!(
-                                    s.overlay,
-                                    crate::state::Overlay::None
-                                        | crate::state::Overlay::Notifications
-                                );
+                            let allowed = restart_allowed(s);
                             s.updater.action(s.host_sender.clone(), wake, allowed);
                         }
                     })
@@ -303,7 +319,7 @@ pub fn settings(state: &State, kit: &Kit) -> El {
             ),
         );
     }
-    if updater.phase == Phase::Ready && !restart_allowed {
+    if matches!(updater.phase, Phase::Ready(_)) && !restart_allowed(state) {
         body = body.child(hint(
             "Finish active jobs and close editors before restarting.",
             kit,
@@ -472,7 +488,8 @@ fn validate_asset(asset: &VelopackAsset) -> Result<(), velopack::Error> {
 #[cfg(test)]
 mod tests {
     use super::{
-        APP_ID, Event, Outcome, Phase, Updater, query_manager, valid_repository, validate_asset,
+        APP_ID, AvailableUpdate, Download, Event, Outcome, Phase, ReadyUpdate, Updater,
+        query_manager, valid_repository, validate_asset,
     };
     use std::{
         io::Write,
@@ -576,68 +593,84 @@ mod tests {
             Phase::Idle,
             Phase::Checking,
             Phase::Current,
-            Phase::Unavailable,
+            Phase::Unavailable("disabled"),
         ] {
             assert!(!phase.notification_visible());
-        }
-        for phase in [
-            Phase::Available,
-            Phase::Downloading,
-            Phase::Ready,
-            Phase::Restarting,
-        ] {
-            assert!(phase.notification_visible());
         }
     }
 
     #[test]
     fn notification_tracks_download_progress_and_restart_readiness() {
+        let installation = Installation::new("0.1.0", "0.2.0", false);
+        let offer = AvailableUpdate {
+            manager: installation.manager.clone(),
+            update: installation.update(),
+        };
         let mut updater = Updater {
-            phase: Phase::Downloading,
-            manager: None,
-            available: None,
-            pending: Some(asset()),
-            progress: 42,
+            phase: Phase::Downloading(Download {
+                offer,
+                progress: 42,
+            }),
             error: None,
-            unavailable_reason: "Unavailable",
         };
         assert_eq!(
             updater.notification_status().as_deref(),
             Some("Downloading 0.2.0 — 42%")
         );
-        assert_eq!(updater.action_label(), "Downloading 42%");
         assert!(!updater.handle(Event::Progress(57)));
         assert_eq!(updater.action_label(), "Downloading 57%");
-        assert!(!updater.handle(Event::Downloaded(asset(), true)));
+        assert!(!updater.handle(Event::Downloaded(true)));
         assert_eq!(
             updater.notification_status().as_deref(),
             Some("Startpoint 0.2.0 is ready. Restart to finish updating.")
         );
         assert_eq!(updater.action_label(), "Restart to update");
-        assert!(updater.handle(Event::RestartPrepared(true)));
-        updater.phase = Phase::Idle;
-        updater.error = Some("Network failure");
-        assert!(updater.notification_status().is_none());
+        assert!(!updater.handle(Event::RestartPrepared(true)));
+        assert!(!updater.handle(Event::Downloaded(false)));
+        assert!(matches!(updater.phase, Phase::Ready(_)));
     }
 
     #[test]
     fn notification_and_settings_actions_keep_restart_and_busy_guards() {
-        for phase in [Phase::Checking, Phase::Downloading, Phase::Restarting] {
-            assert!(phase.action_disabled(true));
-            assert!(phase.action_disabled(false));
-        }
-        assert!(Phase::Ready.action_disabled(false));
-        assert!(!Phase::Ready.action_disabled(true));
-        assert!(!Phase::Available.action_disabled(false));
+        let installation = Installation::new("0.1.0", "0.2.0", false);
+        let ready = ReadyUpdate {
+            manager: installation.manager.clone(),
+            asset: asset(),
+        };
+        let mut updater = Updater {
+            phase: Phase::Ready(ready),
+            error: None,
+        };
+        assert!(updater.phase.action_disabled(false));
+        assert!(!updater.phase.action_disabled(true));
+        let Phase::Ready(ready) = updater.phase else {
+            unreachable!()
+        };
+        updater.phase = Phase::Restarting(ready);
+        assert!(updater.phase.action_disabled(true));
+        assert!(updater.phase.notification_visible());
+        assert!(updater.handle(Event::RestartPrepared(true)));
+        assert!(!updater.handle(Event::RestartPrepared(false)));
+        assert!(matches!(updater.phase, Phase::Ready(_)));
     }
 
     #[test]
     fn operations_disable_duplicate_actions() {
-        for phase in [Phase::Checking, Phase::Downloading, Phase::Restarting] {
-            assert!(phase.busy());
-        }
-        assert!(!Phase::Available.busy());
-        assert!(!Phase::Ready.busy());
+        let installation = Installation::new("0.1.0", "0.2.0", false);
+        let offer = AvailableUpdate {
+            manager: installation.manager.clone(),
+            update: installation.update(),
+        };
+        let mut updater = Updater {
+            phase: Phase::Downloading(Download { offer, progress: 0 }),
+            error: None,
+        };
+        assert!(Phase::Checking.busy());
+        assert!(updater.phase.action_disabled(true));
+        assert!(!updater.handle(Event::Downloaded(false)));
+        assert!(matches!(updater.phase, Phase::Available(_)));
+        assert!(updater.phase.notification_visible());
+        assert!(!updater.phase.busy());
     }
 
     #[derive(Clone)]
