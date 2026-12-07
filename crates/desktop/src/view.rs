@@ -379,7 +379,19 @@ fn overlays(state: &State, kit: &Kit, size: [f32; 2], layers: &mut Vec<El>) {
         Overlay::Commands | Overlay::Notifications => 400.0,
         _ => 600.0,
     };
-    let body_height = (size[1] - 180.0).clamp(180.0, maximum);
+    let footer = match state.overlay {
+        Overlay::Journal if !state.editor.journal_tasks_open => {
+            Some(crate::journal::footer(state, kit))
+        }
+        Overlay::Editor => crate::editor::footer(state.editor.section, kit),
+        _ => None,
+    };
+    let reserved = if footer.is_some() {
+        kit.text_size(64.0)
+    } else {
+        0.0
+    };
+    let body_height = (size[1] - 180.0 - reserved).clamp(180.0, maximum);
     let body = modal_body(body, body_height);
     let mut dialog_layers = Vec::new();
     let key = if state.overlay == Overlay::Journal {
@@ -394,6 +406,9 @@ fn overlays(state: &State, kit: &Kit, size: [f32; 2], layers: &mut Vec<El>) {
         .click_outside(true)
         .on_close(|s: &mut State| s.dismiss_overlay())
         .child(body);
+    if let Some(footer) = footer {
+        dialog = dialog.footer(footer);
+    }
     if state.overlay != Overlay::Confirm {
         dialog = dialog.description(match state.overlay {
             Overlay::Customize => "Appearance, layouts and artwork treatment",

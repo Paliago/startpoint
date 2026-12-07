@@ -416,21 +416,14 @@ fn details(state: &State, kit: &Kit) -> El {
             kit,
         ))
         .child(
-            form_actions()
-                .child(
-                    button("Re-identify game…")
-                        .on_press(|s: &mut State| {
-                            s.editor.section = EditorSection::Artwork;
-                            s.editor.artwork.identifying = true;
-                        })
-                        .build(kit),
-                )
-                .child(
-                    primary("Save details")
-                        .on_press(|s: &mut State| s.save_metadata())
-                        .build(kit)
-                        .key("save-details"),
-                ),
+            form_actions().child(
+                button("Re-identify game…")
+                    .on_press(|s: &mut State| {
+                        s.editor.section = EditorSection::Artwork;
+                        s.editor.artwork.identifying = true;
+                    })
+                    .build(kit),
+            ),
         );
     let mut organization = col()
         .w_full()
@@ -447,14 +440,6 @@ fn details(state: &State, kit: &Kit) -> El {
                 .label("Completed")
                 .on_toggle(|s: &mut State| s.editor.completed = !s.editor.completed)
                 .build(kit),
-        )
-        .child(
-            form_actions().child(
-                primary("Save organization")
-                    .on_press(|s: &mut State| s.save_organization())
-                    .build(kit)
-                    .key("save-organization"),
-            ),
         )
         .child(
             button(if state.editor.hidden {
@@ -681,14 +666,7 @@ fn launch(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
             }
         }
     }
-    body.child(
-        form_actions().child(
-            primary("Save launch configuration")
-                .on_press(|s: &mut State| s.save_launch())
-                .build(kit)
-                .key("save-launch"),
-        ),
-    )
+    body
 }
 
 fn journal(state: &State, kit: &Kit) -> El {
@@ -756,4 +734,31 @@ pub fn manual_view(state: &State, kit: &Kit) -> El {
                     .key("add-manual-game"),
             ),
         )
+}
+
+pub fn footer(section: EditorSection, kit: &Kit) -> Option<El> {
+    match section {
+        EditorSection::Details => Some(
+            form_actions()
+                .child(
+                    button("Save organization")
+                        .on_press(State::save_organization)
+                        .build(kit)
+                        .key("save-organization"),
+                )
+                .child(
+                    primary("Save details")
+                        .on_press(State::save_metadata)
+                        .build(kit)
+                        .key("save-details"),
+                ),
+        ),
+        EditorSection::Launch => Some(
+            primary("Save launch configuration")
+                .on_press(State::save_launch)
+                .build(kit)
+                .key("save-launch"),
+        ),
+        _ => None,
+    }
 }

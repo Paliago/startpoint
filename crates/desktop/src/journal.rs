@@ -139,36 +139,41 @@ fn composer(state: &State, kit: &Kit, busy: bool) -> El {
                 .child(formats)
                 .child(input),
         )
+}
+
+pub fn footer(state: &State, kit: &Kit) -> El {
+    let busy = state
+        .editor
+        .journal_job
+        .is_some_and(|id| state.job_active(id));
+    row()
+        .w_full()
+        .gap(10.0)
+        .center_y()
         .child(
-            row()
-                .w_full()
-                .gap(10.0)
-                .center_y()
-                .child(
-                    primary(if state.editor.journal_entry.is_some() {
-                        "Save changes"
-                    } else {
-                        "Add entry"
-                    })
-                    .disabled(busy || state.editor.journal.text.trim().is_empty())
-                    .on_press(|s: &mut State| s.save_journal())
-                    .build(kit)
-                    .key("save-journal"),
-                )
-                .child(
-                    button("New entry")
-                        .disabled(busy)
-                        .on_press(|s: &mut State| {
-                            s.editor.journal_entry = None;
-                            s.editor.journal = TextEdit::new("");
-                            s.editor.journal_preview = false;
-                        })
-                        .build(kit)
-                        .key("journal-new"),
-                )
-                .child(el().grow(1.0))
-                .child(label("⌘ / Ctrl + Enter to save", 10.0, 400.0, kit).color(kit.c.text_muted)),
+            primary(if state.editor.journal_entry.is_some() {
+                "Save changes"
+            } else {
+                "Add entry"
+            })
+            .disabled(busy || state.editor.journal.text.trim().is_empty())
+            .on_press(|s: &mut State| s.save_journal())
+            .build(kit)
+            .key("save-journal"),
         )
+        .child(
+            button("New entry")
+                .disabled(busy)
+                .on_press(|s: &mut State| {
+                    s.editor.journal_entry = None;
+                    s.editor.journal = TextEdit::new("");
+                    s.editor.journal_preview = false;
+                })
+                .build(kit)
+                .key("journal-new"),
+        )
+        .child(el().grow(1.0))
+        .child(label("⌘ / Ctrl + Enter to save", 10.0, 400.0, kit).color(kit.c.text_muted))
 }
 
 pub fn view(state: &State, kit: &Kit) -> El {
