@@ -8,7 +8,14 @@ use rune::{Color, Cx, El, ScrollSpec, Spring, SystemMaterial, Transition, col, e
 use rune_kit::{Dialog, Kit};
 
 pub fn view(state: &State, cx: &mut Cx<State>) -> El {
-    let kit = state.kit(cx.system_dark());
+    let kit = state
+        .kit(cx.system_dark())
+        .with_text_scale(cx.system_text_scale());
+    let kit = if cx.system_increased_contrast() {
+        kit.increased_contrast()
+    } else {
+        kit
+    };
     let window_radius = if crate::window_chrome::is_maximized(state) {
         0.0
     } else {

@@ -25,6 +25,7 @@ fn default_radius() -> f32 {
 }
 
 pub struct ThemeDraft {
+    pub picker: Option<&'static str>,
     pub name: TextEdit,
     pub background: TextEdit,
     pub foreground: TextEdit,
@@ -39,6 +40,7 @@ impl ThemeDraft {
     pub fn new(document: ThemeDocument, dark: bool) -> Self {
         let variant = document.variant(dark);
         Self {
+            picker: None,
             name: TextEdit::new(&document.name),
             background: TextEdit::new(
                 variant

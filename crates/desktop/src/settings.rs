@@ -3,7 +3,7 @@ use crate::{
     state::{HostEvent, Overlay, State},
     theme::{ThemeDocument, ThemeDraft},
 };
-use rune::{El, FileDialogOptions, Phase, col, el, row};
+use rune::{El, FileDialogOptions, col, el, row};
 use rune_kit::{ButtonVariant, Kit, Menu, MenuItem, Switch, TextInput};
 use startpoint_sdk::*;
 
@@ -654,69 +654,66 @@ impl Numeric {
 fn slider(state: &State, kit: &Kit, setting: Numeric) -> El {
     let value = setting.get(&state.appearance);
     let (minimum, maximum, unit) = setting.range();
-    let fraction = (value - minimum) / (maximum - minimum);
-    col()
+    rune_kit::Slider::new(setting.key(), value)
+        .label(format!("{} · {value:.0}{unit}", setting.label()))
+        .range(minimum..=maximum)
+        .step(1.0)
+        .keyboard_step(1.0)
+        .value_text(format!("{value:.0}{unit}"))
+        .fill()
+        .on_change(move |s: &mut State, next, commit| {
+            setting.set(&mut s.appearance, next);
+            s.appearance_dirty = true;
+            if commit {
+                s.save_appearance();
+            }
+        })
+        .build(kit)
+}
+
+fn colour_field(
+    state: &State,
+    kit: &Kit,
+    title: &'static str,
+    key: &'static str,
+    edit: &rune::TextEdit,
+    access: fn(&mut State) -> &mut rune::TextEdit,
+) -> El {
+    let colour = rune::color::hex(edit.text.trim());
+    let mut group = col()
         .w_full()
-        .gap(8.0)
-        .child(label(
-            format!("{} · {value:.0}{unit}", setting.label()),
-            13.0,
-            500.0,
+        .gap(6.0)
+        .child(validated_field(
+            title,
+            key,
+            edit,
+            access,
+            colour.is_none().then_some("Enter a hexadecimal colour."),
             kit,
         ))
         .child(
-            el().key(setting.key())
-                .role("slider")
-                .label(setting.label())
-                .focusable(true)
-                .range_value(f64::from(value), f64::from(minimum), f64::from(maximum))
-                .range_step(1.0)
-                .w_full()
-                .h(24.0)
-                .cursor(rune::Cursor::Pointer)
-                .child(
-                    col().w_full().h_full().center_y().child(
-                        el().w_full().h(4.0).radius(2.0).fill(kit.c.layer_03).child(
-                            el().w_frac(fraction)
-                                .h_full()
-                                .radius(2.0)
-                                .fill(kit.c.text_accent)
-                                .child(
-                                    el().pin(None, Some(-4.0), Some(-4.0), None)
-                                        .size(12.0, 12.0)
-                                        .radius(6.0)
-                                        .fill(kit.c.text_base),
-                                ),
-                        ),
-                    ),
-                )
-                .on_drag(move |s: &mut State, drag, _| {
-                    if drag.phase == Phase::Down {
-                        drag.data = setting.get(&s.appearance);
-                    }
-                    setting.set(
-                        &mut s.appearance,
-                        (minimum + drag.x / drag.w.max(1.0) * (maximum - minimum)).round(),
-                    );
-                    s.appearance_dirty = true;
-                    if drag.phase == Phase::Up {
-                        if drag.cancelled() {
-                            setting.set(&mut s.appearance, drag.data);
-                        }
-                        s.save_appearance();
-                    }
+            button(if state.theme_draft.picker == Some(key) {
+                "Close colour picker"
+            } else {
+                "Choose colour…"
+            })
+            .on_press(move |s| {
+                s.theme_draft.picker = (s.theme_draft.picker != Some(key)).then_some(key)
+            })
+            .build(kit),
+        );
+    if state.theme_draft.picker == Some(key) {
+        let hsv = rune_kit::Hsv::from_color(colour.unwrap_or(rune::Color::BLACK));
+        group = group.child(
+            rune_kit::ColorPicker::new(hsv)
+                .label(title)
+                .on_change(move |s: &mut State, hsv, _| {
+                    rune_kit::ColorPicker::sync_hex(access(s), hsv);
                 })
-                .on_step(move |s: &mut State, direction, _| {
-                    let value = setting.get(&s.appearance)
-                        + i16::try_from(direction).map(f32::from).unwrap_or(0.0);
-                    setting.set(&mut s.appearance, value);
-                    s.save_appearance();
-                })
-                .on_step_limit(move |s: &mut State, end, _| {
-                    setting.set(&mut s.appearance, if end { maximum } else { minimum });
-                    s.save_appearance();
-                }),
-        )
+                .build(kit),
+        );
+    }
+    group
 }
 
 pub fn theme_editor(state: &State, kit: &Kit) -> El {
@@ -724,46 +721,58 @@ pub fn theme_editor(state: &State, kit: &Kit) -> El {
     col()
         .w_full()
         .gap(14.0)
-        .child(field(
+        .child(validated_field(
             "Theme name",
             "theme-name",
             &draft.name,
             |s| &mut s.theme_draft.name,
+            (!(1..=80).contains(&draft.name.text.trim().chars().count()))
+                .then_some("Use a name between 1 and 80 characters."),
             kit,
         ))
-        .child(field(
+        .child(colour_field(
+            state,
+            kit,
             "Background",
             "theme-background",
             &draft.background,
             |s| &mut s.theme_draft.background,
-            kit,
         ))
-        .child(field(
+        .child(colour_field(
+            state,
+            kit,
             "Text",
             "theme-foreground",
             &draft.foreground,
             |s| &mut s.theme_draft.foreground,
-            kit,
         ))
-        .child(field(
+        .child(colour_field(
+            state,
+            kit,
             "Accent",
             "theme-accent",
             &draft.accent,
             |s| &mut s.theme_draft.accent,
-            kit,
         ))
-        .child(field(
+        .child(colour_field(
+            state,
+            kit,
             "Border",
             "theme-border",
             &draft.border,
             |s| &mut s.theme_draft.border,
-            kit,
         ))
-        .child(field(
+        .child(validated_field(
             "Surface corner radius",
             "theme-radius",
             &draft.radius,
             |s| &mut s.theme_draft.radius,
+            (!draft
+                .radius
+                .text
+                .parse::<f32>()
+                .is_ok_and(|r| (0.0..=24.0).contains(&r)))
+            .then_some("Enter a number from 0 to 24."),
             kit,
         ))
         .child(

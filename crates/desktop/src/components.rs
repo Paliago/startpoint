@@ -6,7 +6,7 @@ use rune_kit::{
 
 pub fn label(value: impl Into<String>, size: f32, weight: f32, kit: &Kit) -> El {
     text(value)
-        .font(TextStyle::new(size, weight))
+        .font(kit.text(TextStyle::new(size, weight)))
         .color(kit.c.text_base)
 }
 
@@ -23,7 +23,7 @@ pub fn error_message(value: impl Into<String>, kit: &Kit) -> El {
 
 pub fn eyebrow(value: impl Into<String>, kit: &Kit) -> El {
     text(value)
-        .font(TextStyle::new(9.0, 600.0).tracking(1.2))
+        .font(kit.text(TextStyle::new(9.0, 600.0).tracking(1.2)))
         .color(kit.c.text_muted)
 }
 
@@ -31,7 +31,7 @@ pub fn heading(value: impl Into<String>, level: u32, size: f32, kit: &Kit) -> El
     text(value)
         .role("heading")
         .level(level)
-        .font(TextStyle::new(size, 650.0).tracking(-0.7))
+        .font(kit.text(TextStyle::new(size, 650.0).tracking(-0.7)))
         .color(kit.c.text_base)
 }
 
@@ -54,7 +54,11 @@ impl ActionButton {
         Self(self.0.on_press_tx(action))
     }
     pub fn build(self, kit: &Kit) -> El {
-        self.0.build(kit).h(36.0).px(14.0).radius(8.0)
+        self.0
+            .build(kit)
+            .h(kit.text_size(36.0))
+            .px(14.0)
+            .radius(8.0)
     }
 }
 
@@ -84,13 +88,25 @@ pub fn field(
     access: impl for<'a> Fn(&'a mut State) -> &'a mut TextEdit + 'static,
     kit: &Kit,
 ) -> El {
+    validated_field(title, key, edit, access, None, kit)
+}
+
+pub fn validated_field(
+    title: &str,
+    key: &str,
+    edit: &TextEdit,
+    access: impl for<'a> Fn(&'a mut State) -> &'a mut TextEdit + 'static,
+    error: Option<&str>,
+    kit: &Kit,
+) -> El {
     Field::new()
         .label(title)
+        .error_opt(error)
         .control(
             TextInput::new(edit)
                 .label(title)
                 .width(None)
-                .height(36.0)
+                .height(kit.text_size(36.0))
                 .on_edit(access)
                 .build(kit)
                 .key(key),
