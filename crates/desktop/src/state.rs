@@ -112,6 +112,8 @@ pub enum HostEvent {
 }
 
 pub struct State {
+    #[cfg(target_os = "macos")]
+    pub spotlight: crate::spotlight::LibraryIndex,
     pub api: Application,
     pub snapshot: Snapshot,
     pub appearance: AppearanceSettings,
@@ -243,6 +245,8 @@ impl State {
         let document = themes.first().cloned().unwrap_or_default();
         let (host_sender, host_events) = async_channel::unbounded();
         let mut state = Self {
+            #[cfg(target_os = "macos")]
+            spotlight: crate::spotlight::LibraryIndex::load(!example && !headless),
             api,
             snapshot,
             appearance,
@@ -426,6 +430,11 @@ impl State {
                     state.error = Some(error.clone());
                 }
             }
+        }
+        #[cfg(target_os = "macos")]
+        if dirty {
+            crate::spotlight::sync(state);
+            dirty |= crate::spotlight::reveal(state, tx);
         }
         for event in events {
             state.handle_event(event);

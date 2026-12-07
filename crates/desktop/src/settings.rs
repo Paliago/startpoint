@@ -262,6 +262,10 @@ pub fn view(state: &State, kit: &Kit, layers: &mut Vec<El>) -> El {
         .child(discovery)
         .child(storage)
         .child(section("Updates", kit).child(updates));
+    #[cfg(target_os = "macos")]
+    if !state.example && !state.headless && rune::spotlight_available() {
+        page = page.child(setting_row("Spotlight search", "Show visible, installed games in macOS Spotlight. Opening a result reveals it in the Library.", Switch::new(state.spotlight.enabled()).label("Index games in Spotlight").on_toggle(crate::spotlight::toggle).build(kit),kit));
+    }
     if state.developer_tools {
         page = page.child(
             section("Developer tools", kit).child(setting_row(

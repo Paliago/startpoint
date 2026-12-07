@@ -17,6 +17,8 @@ mod journal;
 mod library;
 mod motion;
 mod settings;
+#[cfg(target_os = "macos")]
+mod spotlight;
 mod state;
 mod tasks;
 mod theme;
@@ -170,6 +172,8 @@ fn main() {
     } else {
         window_placement::configure(app, example)
     };
+    #[cfg(target_os = "macos")]
+    let app = app.on_spotlight_open(spotlight::open);
     app.run();
 }
 
