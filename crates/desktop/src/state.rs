@@ -137,6 +137,8 @@ pub struct State {
     pub effects_preview: crate::component_effects::EffectsPreview,
     pub images: BTreeMap<PathBuf, Image>,
     image_changed: Arc<AtomicBool>,
+    pub artwork_pixels: (u16, u16),
+    scaled_images: BTreeMap<PathBuf, (u16, Image)>,
     image_window: (usize, usize),
     pub sidebar_fold: crate::motion::PanelFold,
     pub overview_fold: crate::motion::PanelFold,
@@ -270,6 +272,8 @@ impl State {
             effects_preview: crate::component_effects::EffectsPreview::default(),
             images: BTreeMap::new(),
             image_changed: Arc::new(AtomicBool::new(false)),
+            artwork_pixels: (1280, 640),
+            scaled_images: BTreeMap::new(),
             image_window: (0, 0),
             sidebar_fold: crate::motion::PanelFold::new(false),
             overview_fold: crate::motion::PanelFold::new(true),
@@ -535,6 +539,8 @@ impl State {
             }
             AppEvent::ArtworkCacheChanged => {
                 self.images.retain(|_, image| image.error().is_none());
+                self.scaled_images
+                    .retain(|_, (_, image)| image.error().is_none());
             }
             AppEvent::JobChanged(job)
                 if self.editor.journal_job == Some(job.id) && !job.state.active() =>
@@ -1321,6 +1327,18 @@ impl State {
         // Preload the other screen's thumbnails before navigation, and retain those same
         // handles across it. Full-resolution images keep their existing selection/editor lifetime.
         paths.extend(self.navigation_thumbnails());
+        let mut full = BTreeMap::new();
+        let (background, detail) = self.artwork_pixels;
+        let mut request = |asset: &ArtworkAsset| {
+            let size = if asset.kind == ArtworkKind::Background {
+                background
+            } else {
+                detail
+            };
+            full.entry(asset.image_path.clone())
+                .and_modify(|previous: &mut u16| *previous = (*previous).max(size))
+                .or_insert(size);
+        };
         if matches!(self.screen, Screen::Recents | Screen::Library) {
             if self.appearance.recents_layout == RecentsLayout::InfiniteWall {
                 paths.extend(
@@ -1342,12 +1360,11 @@ impl State {
                 .filter(|(index, _)| index.abs_diff(selected) <= 2)
                 .map(|(_, game)| game)
             {
-                paths.extend(
-                    [ArtworkKind::Background, ArtworkKind::Logo]
-                        .into_iter()
-                        .filter_map(|kind| game.artwork.get(&kind))
-                        .map(|asset| asset.image_path.clone()),
-                );
+                for kind in [ArtworkKind::Background, ArtworkKind::Logo] {
+                    if let Some(asset) = game.artwork.get(&kind) {
+                        request(asset);
+                    }
+                }
             }
         }
         paths.extend(self.presented_background.iter().cloned());
@@ -1369,22 +1386,20 @@ impl State {
             );
         }
         if let Some(game) = self.presented_detail.as_ref().and_then(|id| self.game(id)) {
-            paths.extend(game.artwork.values().map(|asset| asset.image_path.clone()));
+            game.artwork.values().for_each(&mut request);
         }
         if let Some(game) = self.wall_focus.as_ref().and_then(|id| self.game(id)) {
-            paths.extend(
-                game.artwork
-                    .get(&ArtworkKind::Cover)
-                    .map(|asset| asset.image_path.clone()),
-            );
+            if let Some(asset) = game.artwork.get(&ArtworkKind::Cover) {
+                request(asset);
+            }
         }
         if let Some(game) = self.selected_game() {
-            paths.extend(game.artwork.values().map(|asset| asset.image_path.clone()));
+            game.artwork.values().for_each(&mut request);
         }
         if self.overlay == Overlay::Editor
             && let Some(game) = self.editor.game_id.as_ref().and_then(|id| self.game(id))
         {
-            paths.extend(game.artwork.values().map(|asset| asset.image_path.clone()));
+            game.artwork.values().for_each(&mut request);
             paths.extend(
                 crate::artwork::saved_assets(self)
                     .into_iter()
@@ -1400,11 +1415,36 @@ impl State {
                     .filter_map(|candidate| candidate.preview_path.clone()),
             );
         }
+        for path in self
+            .presented_background
+            .iter()
+            .chain(self.previous_background.iter())
+        {
+            full.insert(path.clone(), background);
+        }
+        paths.extend(full.keys().cloned());
+        self.scaled_images.retain(|path, _| full.contains_key(path));
         paths.sort();
         paths.dedup();
         self.images
             .retain(|path, _| paths.binary_search(path).is_ok());
         for path in paths {
+            if let Some(&size) = full.get(&path) {
+                let requested = self
+                    .scaled_images
+                    .entry(path.clone())
+                    .or_insert_with(|| (size, cache.file_scaled(&path, f32::from(size), 1.0)));
+                if requested.0 != size {
+                    *requested = (size, cache.file_scaled(&path, f32::from(size), 1.0));
+                }
+                if self.headless {
+                    let _ = requested.1.wait();
+                }
+                if requested.1.is_ready() || !self.images.contains_key(&path) {
+                    self.images.insert(path, requested.1.clone());
+                }
+                continue;
+            }
             let image = self
                 .images
                 .entry(path.clone())

@@ -1,6 +1,6 @@
 use num_traits::ToPrimitive;
 use rune::compose::{Compositor, DeviceKey, Frame};
-use rune::render::{EffectPhase, KIND_EFFECT};
+use rune::render::EffectPhase;
 use rune::{El, effect, el};
 use rune_fx::{
     DitherParams, DitherPattern, ElectricParams, FireParams, FlutedGlassParams, Fx, FxFrame,
@@ -48,6 +48,10 @@ pub struct EffectsCompositor {
 }
 
 impl Compositor<State> for EffectsCompositor {
+    fn partial_frames(&self) -> bool {
+        true
+    }
+
     fn animating(&self) -> bool {
         self.animating
     }
@@ -78,24 +82,19 @@ impl Compositor<State> for EffectsCompositor {
         }
         self.preview_last_time = Some(frame.rt.t);
         self.preview_running = running;
-        for (index, instance) in frame.rt.instances.iter().enumerate() {
-            if instance.params[1] != KIND_EFFECT {
-                continue;
-            }
-            let Some(mark) = frame.rt.marks.get(index) else {
-                continue;
-            };
-            let scale = instance.params[3].max(0.001);
-            let [x, y, width, height] = instance.rect.map(|value| value / scale);
+        for slot in frame.effect_slots() {
+            let instance = slot.instance;
+            let scale = slot.scale.max(0.001);
+            let [x, y, width, height] = slot.rect.map(|value| value / scale);
             let radius = instance
                 .radii
                 .iter()
                 .fold(0.0_f32, |radius, value| radius.max(value.abs()))
                 / scale;
             let shape = Shape::rounded(x, y, width, height, radius);
-            let layer = match *mark {
+            let layer = match slot.mark {
                 ARTWORK_DITHER => {
-                    let [amount, pixel, ..] = instance.uv;
+                    let [amount, pixel, ..] = slot.data;
                     if amount <= 0.0 {
                         continue;
                     }
@@ -114,7 +113,7 @@ impl Compositor<State> for EffectsCompositor {
                     let Some(style) = ComponentEffect::from_mark(mark) else {
                         continue;
                     };
-                    let strength = instance.uv[0];
+                    let strength = slot.data[0];
                     let Some(effect) = component_effect(style, strength) else {
                         continue;
                     };
@@ -125,20 +124,22 @@ impl Compositor<State> for EffectsCompositor {
                 }
                 _ => continue,
             };
-            if let Ok(index) = u32::try_from(index) {
-                self.animating |= layer.is_animating()
-                    && !reduced
-                    && !paused
-                    && (*mark == ARTWORK_DITHER || running);
-                indices.push(index);
-                layers.push(layer);
-                placements.push(
-                    FxSlot::default()
-                        .scale(scale)
-                        .clip(instance.clip, instance.fade)
-                        .backdrop_srgb(frame.srgb_blend()),
-                );
-            }
+
+            self.animating |= layer.is_animating()
+                && !reduced
+                && !paused
+                && (slot.mark == ARTWORK_DITHER || running);
+            indices.push(slot.index);
+            layers.push(layer);
+            placements.push(
+                FxSlot::default()
+                    .scale(scale)
+                    .clip(instance.clip, instance.fade)
+                    .backdrop_srgb(frame.srgb_blend()),
+            );
+        }
+        if !preview_active {
+            frame.effects_unchanged();
         }
         if layers.is_empty() {
             frame.draw_ui();

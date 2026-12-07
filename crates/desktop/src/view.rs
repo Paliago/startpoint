@@ -112,6 +112,14 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
     let workspace = workspace.w_full().grow(1.0).min_h(0.0);
     let dark = cx.system_dark();
     let reduced = cx.is_reduced_motion();
+    let scale = cx.env().scale;
+    let bucket =
+        |points: f32| ((points * scale / 128.0).ceil() * 128.0).clamp(128.0, 8192.0) as u16;
+    let pixels = (
+        bucket(width.max(height)),
+        bucket((height - 240.0).clamp(320.0, 620.0)),
+    );
+
     let background_alpha = if !state.appearance.window_translucency {
         1.0
     } else {
@@ -127,6 +135,10 @@ pub fn view(state: &State, cx: &mut Cx<State>) -> El {
         .motion(Spring::NONE)
         .transition(Transition::none())
         .on_layout(move |s: &mut State, _| {
+            if s.artwork_pixels != pixels {
+                s.artwork_pixels = pixels;
+                s.update_images();
+            }
             s.system_dark = dark;
             s.reduced_motion = reduced;
         });
